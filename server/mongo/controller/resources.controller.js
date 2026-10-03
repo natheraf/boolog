@@ -63,23 +63,32 @@ exports.get = (req, res) => {
   }
 };
 
-exports.gemma4 = async (req, res) => {
+exports.llmChat = async (req, res) => {
   const { messages } = req.body;
   res.setHeader("Content-Type", "text/event-stream");
   res.setHeader("Cache-Control", "no-cache");
   res.setHeader("Connection", "keep-alive");
 
   const client = new OpenAI({
-    baseURL: process.env.LLAMA_HOST,
-    apiKey: "dummy",
+    baseURL: process.env.LLM_HOST,
+    apiKey: process.env.LLM_API_KEY,
   });
+
+  const qwenParams = {
+    reasoning_effort: "none",
+    chat_template_kwargs: { enable_thinking: false },
+    temperature: 0.7,
+    top_p: 0.8,
+    presence_penalty: 1.5,
+  };
 
   const promptStart = Date.now();
   const stream = await client.chat.completions.create({
-    model: "gemma-4",
+    model: "qwen3.8_27B",
     messages,
     stream: true,
     stream_options: { include_usage: true },
+    ...qwenParams,
   });
   const promptMs = Date.now() - promptStart;
 

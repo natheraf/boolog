@@ -18,22 +18,20 @@ import { Textarea } from "../../components/Textarea";
 import SendIcon from "@mui/icons-material/Send";
 import PersonIcon from "@mui/icons-material/Person";
 import { handleFetchPost } from "../../api/Axios";
-import RecyclingIcon from "@mui/icons-material/Recycling";
+import ReplayIcon from "@mui/icons-material/Replay";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 
 export const Chat = () => {
   const width = Math.max(300, window.innerWidth / 2);
   const height = 500;
-  const gemmaStartingText = [
-    "Hello! I am Gemma 4.",
-    "I am a Large Language Model developed by Google DeepMind. I am an open weights model designed to process and understand information, and I can generate text responses to a wide variety of prompts and questions.",
-    "How can I help you today?",
+  const llmStartingText = [
+    "I'm Qwen (Tongyi Qianwen), a large language model developed by Alibaba Group's Tongyi Lab. How can I help you today?",
   ];
   const startingMessages = [
     {
       role: "assistant",
-      content: gemmaStartingText.join("\n\n"),
+      content: llmStartingText.join("\n\n"),
     },
   ];
   const [messages, setMessages] = React.useState(startingMessages);
@@ -71,7 +69,7 @@ export const Chat = () => {
 
     const response = await handleFetchPost(
       { messages: newMessages },
-      "resources/gemma4"
+      "resources/llm-chat"
     );
 
     let assistantMessage = "";
@@ -148,7 +146,7 @@ export const Chat = () => {
   };
 
   React.useEffect(() => {
-    const scrollWindow = document.getElementById("gemma-scroll-window");
+    const scrollWindow = document.getElementById("ai-scroll-window");
     if (typeof messages.at(-1).content === "string") {
       return;
     }
@@ -179,14 +177,14 @@ export const Chat = () => {
             justifyContent={"space-between"}
             alignItems={"center"}
           >
-            <Typography variant="h6">Gemma 4</Typography>
+            <Typography variant="h6">AI ChatBot</Typography>
             <IconButton onClick={reset} size="small">
-              <RecyclingIcon />
+              <ReplayIcon />
             </IconButton>
           </Stack>
           <Divider />
           <Paper
-            id="gemma-scroll-window"
+            id="ai-scroll-window"
             component={Stack}
             spacing={1}
             sx={{
@@ -273,7 +271,7 @@ export const Chat = () => {
       </Slide>
       <Slide in={true} direction="up">
         <Tooltip
-          title={open ? "Click to Close" : "Talk to Gemma 4"}
+          title={open ? "Click to Close" : "Talk to AI"}
           placement={"left"}
         >
           <Fab onClick={toggleOpen} color={"primary"}>

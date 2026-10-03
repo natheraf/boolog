@@ -34,7 +34,7 @@ export const AnnotatorDictionaryAI = ({
           },
         ],
       },
-      "resources/gemma4"
+      "resources/llm-chat"
     );
     if (response.error) {
       setErr(true);
