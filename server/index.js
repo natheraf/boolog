@@ -28,6 +28,9 @@ app.use(unless(unlessPaths, express.urlencoded({ extended: true })));
  * Connecting to database. The `drop` argument drops and resync all tables.
  */
 require("./mongo/startDB")(process.argv.includes("drop"));
+require("./qdrant/startDB")(process.argv.includes("drop")).catch((error) =>
+  console.log(`Unable to initialize Qdrant: ${error.message}`)
+);
 
 app.use(function (req, res, next) {
   res.header(
@@ -45,6 +48,7 @@ require("./mongo/routes/auth.routes")(app);
 require("./mongo/routes/lists.routes")(app);
 require("./mongo/routes/generic.routes")(app);
 require("./mongo/routes/resources.routes")(app);
+require("./qdrant/routes/epub.routes")(app);
 app.use("/jsdoc-front", express.static("../rclient/jsdoc/out"));
 app.use("/jsdoc-back", express.static("../server/jsdoc/out"));
 app.use(express.static("../rclient/build"));
@@ -60,7 +64,6 @@ used for development.
 if (process.argv.includes("dev")) {
   app.listen(port, () => console.log(`Express Server on port ${port}`));
 } else {
-  process.env.LLAMA_HOST = "http://localhost:8081/v1";
   // app.get("*", (_, res) => {
   //   res.sendFile(path.join(__dirname, "../rclient/build/index.html"));
   // });

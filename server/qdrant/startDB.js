@@ -1,0 +1,81 @@
+const { getQdrantClient } = require("./database");
+
+const getVectorSize = (info) => {
+  const vectors = info.config.params.vectors;
+  return vectors.size ?? Object.values(vectors)[0]?.size;
+};
+
+async function ensureCollectionExists(client, name, vectorSize) {
+  const collections = await client.getCollections();
+  const exists = collections.collections.some((c) => c.name === name);
+
+  if (exists) {
+    const existingVectorSize = getVectorSize(await client.getCollection(name));
+    if (existingVectorSize === vectorSize) {
+      console.log(
+        `Qdrant Collection "${name}" already exists (${vectorSize}-dim).`
+      );
+    } else {
+      console.error(
+        `"${name}" holds ${existingVectorSize}-dim vectors but ${process.env.EMBED_HOST} ` +
+          `now returns ${vectorSize}. Re-run with "drop" to rebuild, or point EMBED_HOST ` +
+          `back at a ${existing}-dim model.`
+      );
+    }
+    return;
+  }
+  await client.createCollection(name, {
+    vectors: {
+      size: vectorSize,
+      distance: "Cosine",
+    },
+  });
+    console.log(`Qdrant Collection "${name}" created (${vectorSize}-dim).`);
+}
+
+async function ensurePayloadIndexes(client, name, fields) {
+  for (const [field_name, field_schema] of Object.entries(fields)) {
+    try {
+      await client.createPayloadIndex(name, {
+        field_name,
+        field_schema,
+        wait: true,
+      });
+      console.log(`Qdrant index on "${field_name}" ready.`);
+    } catch (error) {
+      console.error(`Failed to index "${field_name}": ${error.message}`);
+    }
+  }
+}
+
+async function getEmbeddingSize() {
+  const res = await fetch(process.env.EMBED_HOST, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ input: ["dimension probe"] }),
+    signal: AbortSignal.timeout(5000),
+  });
+  if (!res.ok) {
+    throw new Error(`${res.status} ${await res.text()}`);
+  }
+  const { data } = await res.json();
+  return data[0].embedding.length;
+}
+
+module.exports = async (drop) => {
+  const COLLECTION = "books";
+  const client = getQdrantClient();
+  if (drop) {
+    try {
+      await client.deleteCollection(COLLECTION);
+    } catch (error) {
+      console.log(`Unable to drop "${COLLECTION}": ${error.message}`);
+    }
+  }
+  const vectorSize = await getEmbeddingSize();
+  await ensureCollectionExists(client, COLLECTION, vectorSize);
+  await ensurePayloadIndexes(client, COLLECTION, {
+    epubId: "keyword",
+    userId: "keyword",
+  });
+};
