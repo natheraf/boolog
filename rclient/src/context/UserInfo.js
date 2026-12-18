@@ -62,6 +62,16 @@ export const UserInfo = ({ children }) => {
     });
   }, []);
 
+  React.useEffect(() => {
+    const handleAuthExpired = () => {
+      localStorage.removeItem("allowGoogleDriveWrites");
+      localStorage.setItem("isLoggedIn", false);
+      setLoggedIn(false);
+    };
+    window.addEventListener("auth-expired", handleAuthExpired);
+    return () => window.removeEventListener("auth-expired", handleAuthExpired);
+  }, []);
+
   if (isLoading === false) {
     return (
       <UserInfoContext.Provider value={userInfoMemo} children={children} />

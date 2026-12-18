@@ -11,6 +11,20 @@ const {
 } = require("../middleware/utils");
 const { ObjectId } = require("mongodb");
 
+const SESSION_DURATION_MS = 60 * 60 * 24 * 7 * 1000;
+const COOKIE_OPTIONS = {
+  secure: true,
+  sameSite: "Strict",
+};
+
+const clearSessionCookies = (res, localUserId) => {
+  if (localUserId === undefined || localUserId === null || localUserId === "") {
+    return;
+  }
+  res.clearCookie(localUserId, { ...COOKIE_OPTIONS, httpOnly: true });
+  res.clearCookie(`userInfo_${localUserId}`, COOKIE_OPTIONS);
+};
+
 exports.updateLastWritten = (req, res, next) => {
   getDatabase("authentication").then((db) => {
     req.lastWritten = Date.now();
@@ -187,11 +201,10 @@ exports.signIn = (req, res) => {
             expiresIn: expiresIn,
           }),
           {
+            ...COOKIE_OPTIONS,
             httpOnly: true,
-            secure: true,
             signed: true,
-            expiresIn: 60 * 60 * 24 * 7, // 1 week
-            sameSite: "Strict",
+            maxAge: SESSION_DURATION_MS,
           }
         );
         res.cookie(
@@ -202,10 +215,9 @@ exports.signIn = (req, res) => {
             profilePicture: user.profilePicture,
           },
           {
-            secure: true,
+            ...COOKIE_OPTIONS,
             signed: true,
-            expiresIn: 60 * 60 * 24 * 7, // 1 week
-            sameSite: "Strict",
+            maxAge: SESSION_DURATION_MS,
           }
         );
         res.status(200).send({
@@ -218,9 +230,8 @@ exports.signIn = (req, res) => {
 };
 
 exports.signOut = (req, res) => {
-  // Set token to null and expire after 5 seconds
-  res.clearCookie(req.body.localUserId);
-  res.clearCookie(`userInfo_${req.body.localUserId}`);
+  const localUserId = req.body.localUserId ?? req.query.localUserId;
+  clearSessionCookies(res, localUserId);
   res.status(200).send({
     message: "User logged out successfully",
   });
@@ -296,11 +307,10 @@ exports.signInPasswordless = (req, res) => {
             expiresIn: expiresIn,
           }),
           {
+            ...COOKIE_OPTIONS,
             httpOnly: true,
-            secure: true,
             signed: true,
-            expiresIn: 60 * 60 * 24 * 7, // 1 week
-            sameSite: "Strict",
+            maxAge: SESSION_DURATION_MS,
           }
         );
         res.cookie(
@@ -311,10 +321,9 @@ exports.signInPasswordless = (req, res) => {
             profilePicture: user.profilePicture,
           },
           {
-            secure: true,
+            ...COOKIE_OPTIONS,
             signed: true,
-            expiresIn: 60 * 60 * 24 * 7, // 1 week
-            sameSite: "Strict",
+            maxAge: SESSION_DURATION_MS,
           }
         );
         res.status(200).send({
