@@ -12,12 +12,16 @@ const COOKIE_OPTIONS = {
 const verifyToken = (req, res, next) => {
   const token = req.signedCookies["accessToken"];
 
-  if (!token) {
-    if (token === false) {
-      res.clearCookie("accessToken", COOKIE_OPTIONS);
-    }
+  if (token === false) {
+    res.clearCookie("accessToken", COOKIE_OPTIONS);
     return res.status(403).send({
-      message: token === false ? "Cookie tampered" : "No Token provided",
+      message: "Cookie tampered",
+    });
+  }
+
+  if (!token) {
+    return res.status(403).send({
+      message: "No Token provided",
     });
   }
 
@@ -37,10 +41,11 @@ const verifyToken = (req, res, next) => {
 const creatingAccountVerifyToken = (req, res, next) => {
   const token = req.signedCookies["accessToken"];
 
+  if (token === false) {
+    res.clearCookie("accessToken", COOKIE_OPTIONS);
+  }
+
   if (!token) {
-    if (token === false) {
-      res.clearCookie("accessToken", COOKIE_OPTIONS);
-    }
     req.userRoleId = 3;
     req.body.role = "user";
     next();

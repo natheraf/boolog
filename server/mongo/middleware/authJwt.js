@@ -20,12 +20,16 @@ const verifyToken = (req, res, next) => {
   const localUserId = req.query.localUserId ?? req.body.localUserId;
   const token = req.signedCookies[localUserId];
 
-  if (!token) {
-    if (token === false) {
-      clearSessionCookies(res, localUserId);
-    }
+  if (token === false) {
+    clearSessionCookies(res, localUserId);
     return res.status(403).send({
-      message: token === false ? "Cookie tampered" : "No Token provided",
+      message: "Cookie tampered",
+    });
+  }
+
+  if (!token) {
+    return res.status(403).send({
+      message: "No Token provided",
     });
   }
 
@@ -66,10 +70,11 @@ const creatingAccountVerifyToken = (req, res, next) => {
   const localUserId = req.body.localUserId ?? req.query.localUserId;
   const token = req.signedCookies[localUserId];
 
+  if (token === false) {
+    clearSessionCookies(res, localUserId);
+  }
+
   if (!token) {
-    if (token === false) {
-      clearSessionCookies(res, localUserId);
-    }
     req.userRoleId = 3;
     req.body.role = "user";
     next();

@@ -13,7 +13,9 @@ const notifyIfUnauthorized = (error) => {
     error?.response?.status === 401 &&
     error.response.data?.message === "Unauthorized"
   ) {
-    window.dispatchEvent(new Event("auth-expired"));
+    localStorage.removeItem("allowGoogleDriveWrites");
+    localStorage.setItem("isLoggedIn", false);
+    window.location.reload();
   }
 };
 
