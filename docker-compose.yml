@@ -5,6 +5,11 @@ services:
     restart: unless-stopped
     ports:
       - "${SERVER_PORT:-4001}:3000"
+    depends_on:
+      mongo:
+        condition: service_started
+      qdrant:
+        condition: service_started
   client:
     build: ./rclient
     env_file: ./rclient/.env
@@ -13,3 +18,13 @@ services:
       - "${PORT:-4000}:80"
     depends_on:
       - server
+  mongo:
+    image: mongo:7
+    volumes:
+      - mongodata:/data/db
+  qdrant:
+    image: qdrant/qdrant
+    volumes:
+      - qdrantdata:/qdrant/storage
+
+# wipe old volume schema with `docker compose -p boolog-preview down -v`
