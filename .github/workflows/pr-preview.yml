@@ -1,0 +1,59 @@
+name: PR Preview
+
+on:
+  issue_comment:
+    types: [created]
+
+concurrency:
+  group: pr-preview
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: >
+      github.event.issue.pull_request &&
+      github.event.comment.body == '/deploy' &&
+      github.event.comment.author_association == 'OWNER'
+    runs-on: self-hosted
+    permissions:
+      pull-requests: write
+      contents: read
+    steps:
+      - name: Get PR head
+        id: pr
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const { data } = await github.rest.pulls.get({
+              ...context.repo,
+              pull_number: context.issue.number,
+            });
+            core.setOutput('sha', data.head.sha);
+
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.pr.outputs.sha }}
+
+      - name: Build and run
+        run: |
+          P=$HOME/actions-runner/boolog-preview
+          cp $P/client.env rclient/.env
+          cp $P/server.env server/.env
+          docker compose --env-file $P/preview.env -p boolog-preview up -d --build --remove-orphans
+          docker image prune -f
+
+      - name: Read preview port
+        id: cfg
+        run: |
+          . $HOME/actions-runner/boolog-preview/preview.env
+          echo "port=${PORT:-4000}" >> $GITHUB_OUTPUT
+
+      - name: Comment URL
+        uses: actions/github-script@v7
+        with:
+          script: |
+            await github.rest.issues.createComment({
+              ...context.repo,
+              issue_number: context.issue.number,
+              body: `Preview deployed: http://eripcs-mint:${{ steps.cfg.outputs.port }} (${{ steps.pr.outputs.sha }})`
+            });
