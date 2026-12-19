@@ -8,6 +8,17 @@ const httpMethodFunctions = new Map([
   ["GET", axios.get],
 ]);
 
+const notifyIfUnauthorized = (error) => {
+  if (
+    error?.response?.status === 401 &&
+    error.response.data?.message === "Unauthorized"
+  ) {
+    localStorage.removeItem("allowGoogleDriveWrites");
+    localStorage.setItem("isLoggedIn", false);
+    window.location.reload();
+  }
+};
+
 /**
  * Streamlines simple http requests
  * @param {String} httpMethod GET, POST, DELETE, etc.
@@ -34,9 +45,8 @@ export const handleSimpleRequest = (httpMethod, object, route, query = {}) => {
       .get(httpMethod)(`${api}/${route}${queryString}`, object)
       .then((res) => resolve(res))
       .catch((error) => {
-        return error instanceof Error
-          ? reject(error)
-          : new Error("unknown error");
+        notifyIfUnauthorized(error);
+        reject(error instanceof Error ? error : new Error("unknown error"));
       })
   );
 };
@@ -116,6 +126,7 @@ export const handleDataFormRequest = (
       .then((res) => resolve(res))
       .catch((error) => {
         console.log(error);
+        notifyIfUnauthorized(error);
         reject(error);
       })
   );

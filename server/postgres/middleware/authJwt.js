@@ -3,17 +3,31 @@ const config = require("../config/auth.config.js");
 const db = require("../models");
 const Role = db.role;
 
+const COOKIE_OPTIONS = {
+  secure: true,
+  sameSite: "Strict",
+  httpOnly: true,
+};
+
 const verifyToken = (req, res, next) => {
   const token = req.signedCookies["accessToken"];
 
+  if (token === false) {
+    res.clearCookie("accessToken", COOKIE_OPTIONS);
+    return res.status(403).send({
+      message: "Cookie tampered",
+    });
+  }
+
   if (!token) {
     return res.status(403).send({
-      message: token === false ? "Cookie tampered" : "No Token provided",
+      message: "No Token provided",
     });
   }
 
   jwt.verify(token, config.secret, (error, decoded) => {
     if (error) {
+      res.clearCookie("accessToken", COOKIE_OPTIONS);
       return res.status(401).send({
         message: "Unauthorized",
       });
@@ -27,6 +41,10 @@ const verifyToken = (req, res, next) => {
 const creatingAccountVerifyToken = (req, res, next) => {
   const token = req.signedCookies["accessToken"];
 
+  if (token === false) {
+    res.clearCookie("accessToken", COOKIE_OPTIONS);
+  }
+
   if (!token) {
     req.userRoleId = 3;
     req.body.role = "user";
@@ -36,6 +54,7 @@ const creatingAccountVerifyToken = (req, res, next) => {
 
   jwt.verify(token, config.secret, (error, decoded) => {
     if (error) {
+      res.clearCookie("accessToken", COOKIE_OPTIONS);
       return res.status(401).send({
         message: "Unauthorized",
       });
