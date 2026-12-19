@@ -27,4 +27,8 @@ services:
     volumes:
       - qdrantdata:/qdrant/storage
 
+volumes:
+  mongodata:
+  qdrantdata:
+
 # wipe old volume schema with `docker compose -p boolog-preview down -v`
