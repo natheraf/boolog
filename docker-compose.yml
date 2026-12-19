@@ -1,0 +1,12 @@
+services:
+  server:
+    build: ./server
+    env_file: ./server/.env
+    restart: unless-stopped
+  client:
+    build: ./rclient
+    env_file: ./rclient/.env
+    ports:
+      - "${PORT:-4000}:3000"
+    depends_on:
+      - server
