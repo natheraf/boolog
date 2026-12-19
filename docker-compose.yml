@@ -3,10 +3,13 @@ services:
     build: ./server
     env_file: ./server/.env
     restart: unless-stopped
+    ports:
+      - "${SERVER_PORT:-4001}:3000"
   client:
     build: ./rclient
     env_file: ./rclient/.env
+    restart: unless-stopped
     ports:
-      - "${PORT:-4000}:3000"
+      - "${PORT:-4000}:80"
     depends_on:
       - server
