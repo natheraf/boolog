@@ -36,7 +36,7 @@ jobs:
 
       - name: Build and run
         run: |
-          P=$HOME/actions-runner/preview
+          P=$HOME/actions-runner/boolog-preview
           cp $P/client.env rclient/.env
           cp $P/server.env server/.env
           docker compose --env-file $P/preview.env -p boolog-preview up -d --build --remove-orphans
@@ -45,7 +45,7 @@ jobs:
       - name: Read preview port
         id: cfg
         run: |
-          . $HOME/actions-runner/preview/preview.env
+          . $HOME/actions-runner/boolog-preview/preview.env
           echo "port=${PORT:-4000}" >> $GITHUB_OUTPUT
 
       - name: Comment URL
