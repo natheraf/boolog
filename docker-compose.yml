@@ -3,6 +3,7 @@ services:
     build: ./server
     env_file: ./server/.env
     environment:
+      PORT: 3000
       CLIENT_ORIGIN: ${PREVIEW_URL:-http://localhost:3000}
       MONGODB_URI: mongodb://mongo:27017
       QDRANT_HOST: qdrant
