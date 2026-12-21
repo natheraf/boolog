@@ -5,8 +5,10 @@ require("dotenv").config();
 const cors = require("cors");
 const cookieParser = require("cookie-parser");
 
+app.set("trust proxy", 1);
+
 const corsOptions = {
-  origin: "http://localhost:3000",
+  origin: process.env.CLIENT_ORIGIN || "http://localhost:3000",
   exposedHeaders: ["Content-Disposition"],
   credentials: true,
 };

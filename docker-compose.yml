@@ -2,6 +2,8 @@ services:
   server:
     build: ./server
     env_file: ./server/.env
+    environment:
+      CLIENT_ORIGIN: ${PREVIEW_URL:-http://localhost:3000}
     restart: unless-stopped
     ports:
       - "${SERVER_PORT:-4001}:3000"
