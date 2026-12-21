@@ -1,7 +1,11 @@
 import axios from "axios";
 
 axios.defaults.withCredentials = true;
-const api = `${window.location.protocol}//${window.location.hostname}:${process.env.REACT_APP_SERVER_PORT}/api`;
+const api =
+  process.env.REACT_APP_API_URL ??
+  (process.env.NODE_ENV === "production"
+    ? "/api"
+    : `${window.location.protocol}//${window.location.hostname}:${process.env.REACT_APP_SERVER_PORT}/api`);
 
 const httpMethodFunctions = new Map([
   ["POST", axios.post],
