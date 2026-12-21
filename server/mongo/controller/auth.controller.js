@@ -193,7 +193,7 @@ exports.signIn = (req, res) => {
           });
         }
 
-        const expiresIn = "7d"; // 7 days
+        const expiresIn = "10s"; // Temporary E2E test: 10-second JWT lifetime
         res.cookie(
           req.body.localUserId,
           jwt.sign({ userId: user._id, userRole: user.role }, config.secret, {
@@ -299,7 +299,7 @@ exports.signInPasswordless = (req, res) => {
         }
         const localUserId = req.body.localUserId ?? req.query.localUserId;
 
-        const expiresIn = "7d"; // 7 days
+        const expiresIn = "10s"; // Temporary E2E test: 10-second JWT lifetime
         res.cookie(
           localUserId,
           jwt.sign({ userId: user._id, userRole: user.role }, config.secret, {
