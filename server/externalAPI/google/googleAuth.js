@@ -2,10 +2,13 @@ const { google } = require("googleapis");
 
 exports.getOAuth2Client = (req) => {
   const host = req.get("host");
-  const redirectURL = `${req.protocol}://${
+  const hostOrigin = `${req.protocol}://${
     host.startsWith("localhost")
       ? host.substring(0, host.indexOf(":")) + ":3000"
       : host
+  }`;
+  const redirectURL = `${
+    process.env.CLIENT_ORIGIN || hostOrigin
   }/login/google-auth`;
   const oauth2Client = new google.auth.OAuth2(
     process.env.GOOGLE_CLIENT_ID,
