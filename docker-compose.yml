@@ -4,12 +4,15 @@ services:
     env_file: ./server/.env
     environment:
       CLIENT_ORIGIN: ${PREVIEW_URL:-http://localhost:3000}
+      MONGODB_URI: mongodb://mongo:27017
+      QDRANT_HOST: qdrant
+      QDRANT_PORT: 6333
     restart: unless-stopped
     ports:
       - "${SERVER_PORT:-4001}:3000"
     depends_on:
       mongo:
-        condition: service_started
+        condition: service_healthy
       qdrant:
         condition: service_started
   client:
@@ -24,6 +27,11 @@ services:
     image: mongo:7
     volumes:
       - mongodata:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
   qdrant:
     image: qdrant/qdrant
     volumes:
