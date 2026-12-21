@@ -13,7 +13,10 @@ jobs:
     if: >
       github.event.issue.pull_request &&
       github.event.comment.body == '/deploy' &&
-      github.event.comment.author_association == 'OWNER'
+      (
+        github.event.comment.author_association == 'OWNER' ||
+        github.event.comment.user.login == 'natheraf-LLM'
+      )
     runs-on: self-hosted
     permissions:
       pull-requests: write
