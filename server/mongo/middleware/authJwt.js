@@ -28,6 +28,7 @@ const verifyToken = (req, res, next) => {
   }
 
   if (!token) {
+    clearSessionCookies(res, localUserId);
     return res.status(403).send({
       message: "No Token provided",
     });

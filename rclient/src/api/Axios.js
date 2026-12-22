@@ -13,9 +13,12 @@ const httpMethodFunctions = new Map([
 ]);
 
 const notifyIfUnauthorized = (error) => {
+  const status = error?.response?.status;
+  const message = error?.response?.data?.message;
   if (
-    error?.response?.status === 401 &&
-    error.response.data?.message === "Unauthorized"
+    (status === 401 && message === "Unauthorized") ||
+    (status === 403 &&
+      (message === "No Token provided" || message === "Cookie tampered"))
   ) {
     localStorage.removeItem("allowGoogleDriveWrites");
     localStorage.setItem("isLoggedIn", false);
@@ -86,7 +89,7 @@ export const handleFetchPost = (body, route) => {
 
 /**
  * Http request that uses data form content type to send ONLY ONE file.
- * The file needs to be in keyed as `blob`. All other value type should be non-objects / primitive types.
+ * The file needs to be keyed as `blob`. All other value type should be non-objects / primitive types.
  * The methods used should only be POST, probably...
  * @param {String} httpMethod GET, POST, DELETE, etc.
  * @param {Object} object except for the blob, everything needs to be a non-objects / primitive
