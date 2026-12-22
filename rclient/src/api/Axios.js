@@ -12,9 +12,20 @@ const httpMethodFunctions = new Map([
   ["GET", axios.get],
 ]);
 
-const notifyIfUnauthorized = (error) => {
+const notifyIfUnauthorized = async (error) => {
   const status = error?.response?.status;
-  const message = error?.response?.data?.message;
+  if (status !== 401 && status !== 403) {
+    return;
+  }
+  let data = error.response.data;
+  if (typeof Blob !== "undefined" && data instanceof Blob) {
+    try {
+      data = JSON.parse(await data.text());
+    } catch (_error) {
+      return;
+    }
+  }
+  const message = data?.message;
   if (
     (status === 401 && message === "Unauthorized") ||
     (status === 403 &&
@@ -51,8 +62,8 @@ export const handleSimpleRequest = (httpMethod, object, route, query = {}) => {
     httpMethodFunctions
       .get(httpMethod)(`${api}/${route}${queryString}`, object)
       .then((res) => resolve(res))
-      .catch((error) => {
-        notifyIfUnauthorized(error);
+      .catch(async (error) => {
+        await notifyIfUnauthorized(error);
         reject(error instanceof Error ? error : new Error("unknown error"));
       })
   );
@@ -131,9 +142,9 @@ export const handleDataFormRequest = (
         },
       })
       .then((res) => resolve(res))
-      .catch((error) => {
+      .catch(async (error) => {
         console.log(error);
-        notifyIfUnauthorized(error);
+        await notifyIfUnauthorized(error);
         reject(error);
       })
   );
