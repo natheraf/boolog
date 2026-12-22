@@ -38,9 +38,6 @@ services:
     image: qdrant/qdrant
     volumes:
       - qdrantdata:/qdrant/storage
-    # Qdrant's image has no curl/wget. Probe /readyz over bash TCP so the
-    # server starts only when Qdrant can serve requests; this replaces the
-    # app-level sleep/retry loop.
     healthcheck:
       test:
         - CMD
