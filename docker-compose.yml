@@ -16,7 +16,7 @@ services:
       mongo:
         condition: service_healthy
       qdrant:
-        condition: service_started
+        condition: service_healthy
   client:
     build: ./rclient
     env_file: ./rclient/.env
@@ -38,6 +38,19 @@ services:
     image: qdrant/qdrant
     volumes:
       - qdrantdata:/qdrant/storage
+    # Qdrant's image has no curl/wget. Probe /readyz over bash TCP so the
+    # server starts only when Qdrant can serve requests; this replaces the
+    # app-level sleep/retry loop.
+    healthcheck:
+      test:
+        - CMD
+        - bash
+        - -c
+        - "exec 3<>/dev/tcp/127.0.0.1/6333 && printf 'GET /readyz HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n' >&3 && head -n 1 <&3 | grep -q ' 200 '"
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
 
 volumes:
   mongodata:
