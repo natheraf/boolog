@@ -1,10 +1,5 @@
 const { getQdrantClient } = require("./database");
 
-const QDRANT_READY_ATTEMPTS = 15;
-const QDRANT_READY_DELAY_MS = 2000;
-
-const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-
 const getVectorSize = (info) => {
   const vectors = info.config.params.vectors;
   return vectors.size ?? Object.values(vectors)[0]?.size;
@@ -53,23 +48,6 @@ async function ensurePayloadIndexes(client, name, fields) {
   }
 }
 
-async function waitForQdrant(client) {
-  for (let attempt = 1; attempt <= QDRANT_READY_ATTEMPTS; attempt += 1) {
-    try {
-      await client.getCollections();
-      return;
-    } catch (error) {
-      if (attempt === QDRANT_READY_ATTEMPTS) {
-        throw error;
-      }
-      console.log(
-        `Qdrant not ready (attempt ${attempt}/${QDRANT_READY_ATTEMPTS}): ${error.message}`
-      );
-      await sleep(QDRANT_READY_DELAY_MS);
-    }
-  }
-}
-
 async function getEmbeddingSize() {
   if (!process.env.EMBED_HOST) {
     throw new Error("EMBED_HOST is not set");
@@ -91,7 +69,6 @@ module.exports = async (drop) => {
   const COLLECTION = "books";
   const client = getQdrantClient();
   const vectorSize = await getEmbeddingSize();
-  await waitForQdrant(client);
   if (drop) {
     try {
       await client.deleteCollection(COLLECTION);
