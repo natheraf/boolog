@@ -89,7 +89,7 @@ export const handleFetchPost = (body, route) => {
 
 /**
  * Http request that uses data form content type to send ONLY ONE file.
- * The file needs to be keyed as `blob`. All other value type should be non-objects / primitive types.
+ * The file needs to be in keyed as `blob`. All other value type should be non-objects / primitive types.
  * The methods used should only be POST, probably...
  * @param {String} httpMethod GET, POST, DELETE, etc.
  * @param {Object} object except for the blob, everything needs to be a non-objects / primitive
