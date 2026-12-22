@@ -20,7 +20,7 @@ const parseEpub = async (file) => {
 async function chunkChapters(chapters) {
   const splitter = new RecursiveCharacterTextSplitter({
     chunkSize: 2000, // characters per chunk (~500 tokens)
-    chunkOverlap: 200, // characters of overlap
+    chunkOverlap: 200, // characters of overlap between chunks
   });
   const chunks = [];
   for (const chapter of chapters) {
