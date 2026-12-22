@@ -16,6 +16,20 @@ const clearSessionCookies = (res, localUserId) => {
   res.clearCookie(`userInfo_${localUserId}`, COOKIE_OPTIONS);
 };
 
+const removeSessionCookiesFromRequest = (req, localUserId) => {
+  if (localUserId === undefined || localUserId === null || localUserId === "") {
+    return;
+  }
+  if (req.signedCookies) {
+    delete req.signedCookies[localUserId];
+    delete req.signedCookies[`userInfo_${localUserId}`];
+  }
+  if (req.cookies) {
+    delete req.cookies[localUserId];
+    delete req.cookies[`userInfo_${localUserId}`];
+  }
+};
+
 const verifyToken = (req, res, next) => {
   const localUserId = req.query.localUserId ?? req.body.localUserId;
   const token = req.signedCookies[localUserId];
@@ -28,6 +42,7 @@ const verifyToken = (req, res, next) => {
   }
 
   if (!token) {
+    clearSessionCookies(res, localUserId);
     return res.status(403).send({
       message: "No Token provided",
     });
@@ -72,6 +87,7 @@ const creatingAccountVerifyToken = (req, res, next) => {
 
   if (token === false) {
     clearSessionCookies(res, localUserId);
+    removeSessionCookiesFromRequest(req, localUserId);
   }
 
   if (!token) {
@@ -84,9 +100,11 @@ const creatingAccountVerifyToken = (req, res, next) => {
   jwt.verify(token, config.secret, (error, decoded) => {
     if (error) {
       clearSessionCookies(res, localUserId);
-      return res.status(401).send({
-        message: "Unauthorized",
-      });
+      removeSessionCookiesFromRequest(req, localUserId);
+      req.userRoleId = 3;
+      req.body.role = "user";
+      next();
+      return;
     }
     req.userId = decoded.userId.toString();
     req.userRoleId = decoded.userRoleId;
@@ -108,6 +126,7 @@ const checkIfAlreadySignedInAndGetUser = (req, res, next) => {
     }
     if (!token) {
       clearSessionCookies(res, cookieName);
+      removeSessionCookiesFromRequest(req, cookieName);
       continue;
     }
     try {
@@ -115,6 +134,7 @@ const checkIfAlreadySignedInAndGetUser = (req, res, next) => {
       loggedInUserIds.push(decoded.userId.toString());
     } catch (error) {
       clearSessionCookies(res, cookieName);
+      removeSessionCookiesFromRequest(req, cookieName);
     }
   }
   getUser("email", req.body.email).then((user) => {
