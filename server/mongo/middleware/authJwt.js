@@ -3,18 +3,54 @@ const config = require("../config/auth.config.js");
 const { ROLES } = require("../database.js");
 const { getUser } = require("../controller/auth.controller.js");
 
+const COOKIE_OPTIONS = {
+  secure: true,
+  sameSite: "Strict",
+};
+
+const clearSessionCookies = (res, localUserId) => {
+  if (localUserId === undefined || localUserId === null || localUserId === "") {
+    return;
+  }
+  res.clearCookie(localUserId, { ...COOKIE_OPTIONS, httpOnly: true });
+  res.clearCookie(`userInfo_${localUserId}`, COOKIE_OPTIONS);
+};
+
+const removeSessionCookiesFromRequest = (req, localUserId) => {
+  if (localUserId === undefined || localUserId === null || localUserId === "") {
+    return;
+  }
+  if (req.signedCookies) {
+    delete req.signedCookies[localUserId];
+    delete req.signedCookies[`userInfo_${localUserId}`];
+  }
+  if (req.cookies) {
+    delete req.cookies[localUserId];
+    delete req.cookies[`userInfo_${localUserId}`];
+  }
+};
+
 const verifyToken = (req, res, next) => {
-  const token =
-    req.signedCookies[req.query.localUserId ?? req.body.localUserId];
+  const localUserId = req.query.localUserId ?? req.body.localUserId;
+  const token = req.signedCookies[localUserId];
+
+  if (token === false) {
+    clearSessionCookies(res, localUserId);
+    return res.status(403).send({
+      message: "Cookie tampered",
+    });
+  }
 
   if (!token) {
+    clearSessionCookies(res, localUserId);
     return res.status(403).send({
-      message: token === false ? "Cookie tampered" : "No Token provided",
+      message: "No Token provided",
     });
   }
 
   jwt.verify(token, config.secret, (error, decoded) => {
     if (error) {
+      clearSessionCookies(res, localUserId);
       return res.status(401).send({
         message: "Unauthorized",
       });
@@ -46,7 +82,13 @@ const authorizedToCreateUser = (req, res, next) => {
 };
 
 const creatingAccountVerifyToken = (req, res, next) => {
-  const token = req.signedCookies[req.body.localUserId];
+  const localUserId = req.body.localUserId ?? req.query.localUserId;
+  const token = req.signedCookies[localUserId];
+
+  if (token === false) {
+    clearSessionCookies(res, localUserId);
+    removeSessionCookiesFromRequest(req, localUserId);
+  }
 
   if (!token) {
     req.userRoleId = 3;
@@ -57,9 +99,12 @@ const creatingAccountVerifyToken = (req, res, next) => {
 
   jwt.verify(token, config.secret, (error, decoded) => {
     if (error) {
-      return res.status(401).send({
-        message: "Unauthorized",
-      });
+      clearSessionCookies(res, localUserId);
+      removeSessionCookiesFromRequest(req, localUserId);
+      req.userRoleId = 3;
+      req.body.role = "user";
+      next();
+      return;
     }
     req.userId = decoded.userId.toString();
     req.userRoleId = decoded.userRoleId;
@@ -74,20 +119,23 @@ const creatingAccountVerifyToken = (req, res, next) => {
  * @param {*} next
  */
 const checkIfAlreadySignedInAndGetUser = (req, res, next) => {
-  const loggedInUserIds = Object.entries(req.signedCookies)
-    .filter(([key, value]) => isNaN(key) === false)
-    .map(([cookieName, object]) =>
-      jwt.verify(object, config.secret, (error, decoded) => {
-        if (error) {
-          return res.status(401).send({
-            message: "Unauthorized",
-          });
-        }
-        return decoded.userId.toString();
-      })
-    );
-  if (loggedInUserIds.some((element) => typeof element !== "string")) {
-    return;
+  const loggedInUserIds = [];
+  for (const [cookieName, token] of Object.entries(req.signedCookies)) {
+    if (isNaN(cookieName)) {
+      continue;
+    }
+    if (!token) {
+      clearSessionCookies(res, cookieName);
+      removeSessionCookiesFromRequest(req, cookieName);
+      continue;
+    }
+    try {
+      const decoded = jwt.verify(token, config.secret);
+      loggedInUserIds.push(decoded.userId.toString());
+    } catch (error) {
+      clearSessionCookies(res, cookieName);
+      removeSessionCookiesFromRequest(req, cookieName);
+    }
   }
   getUser("email", req.body.email).then((user) => {
     req.user = user;

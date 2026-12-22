@@ -7,6 +7,12 @@ const Role = db.role;
 const jwt = require("jsonwebtoken");
 const bcrypt = require("bcryptjs");
 
+const SESSION_DURATION_MS = 60 * 60 * 24 * 7 * 1000;
+const COOKIE_OPTIONS = {
+  secure: true,
+  sameSite: "Strict",
+};
+
 exports.createSuperAdmin = () => {
   User.create({
     name: "super_admin",
@@ -107,12 +113,11 @@ exports.signIn = (req, res) => {
         expiresIn: expiresIn,
       }),
       {
+        ...COOKIE_OPTIONS,
         httpOnly: true,
-        secure: true,
         signed: true,
-        expiresIn: 60 * 60,
-        sameSite: "Strict",
-      } // expires: 60 * 60 * 24 * 7 // 1 week
+        maxAge: SESSION_DURATION_MS,
+      }
     );
 
     res.status(200).send({
@@ -124,8 +129,7 @@ exports.signIn = (req, res) => {
 };
 
 exports.signOut = (req, res) => {
-  // Set token to null and expire after 5 seconds
-  res.clearCookie("accessToken");
+  res.clearCookie("accessToken", { ...COOKIE_OPTIONS, httpOnly: true });
   res.status(200).send({
     message: "User logged out successfully",
   });
