@@ -20,7 +20,7 @@ const parseEpub = async (file) => {
 async function chunkChapters(chapters) {
   const splitter = new RecursiveCharacterTextSplitter({
     chunkSize: 2000, // characters per chunk (~500 tokens)
-    chunkOverlap: 200, // characters of overlap between chunks
+    chunkOverlap: 200, // characters of overlap
   });
   const chunks = [];
   for (const chapter of chapters) {
@@ -42,6 +42,9 @@ const toEmbeddable = (chunk) =>
   `title: ${chunk.title || "none"} | text: ${chunk.text}`;
 
 async function embedBatch(input) {
+  if (!process.env.EMBED_HOST) {
+    throw new Error("EMBED_HOST is not set");
+  }
   const res = await fetch(process.env.EMBED_HOST, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
