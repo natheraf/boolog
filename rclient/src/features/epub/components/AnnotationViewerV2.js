@@ -12,7 +12,7 @@ import { AnnotationHeader } from "./AnnotationHeader";
 import { AnnotationNotesList } from "./AnnotationNotesList";
 import { getSortedMemos, getSortedNotes } from "../epubUtils";
 import { AnnotationMemosList } from "./AnnotationMemosList";
-import { deleteEpubData } from "../../../api/IndexedDB/epubData";
+import { deleteEpubData, putEpubData } from "../../../api/IndexedDB/epubData";
 import { deleteNodesAndLiftChildren } from "../domUtils";
 import { DynamicMenuAndDialog } from "../../CustomComponents";
 
@@ -22,6 +22,8 @@ export const AnnotationViewerV2 = ({
   setProgress,
   setForceFocus,
   clearHeaderHideTimeoutId,
+  displayOptions,
+  setDisplayOptions,
 }) => {
   const epubMemos = epubObject.memos;
   const epubNotes = epubObject.notes;
@@ -71,6 +73,14 @@ export const AnnotationViewerV2 = ({
     } else if (tab === "memos") {
       setMemos(getSortedMemos(value, epubObject));
     }
+  };
+
+  const setDisplayOptionsHelper = (newDisplayOptions) => {
+    setDisplayOptions(newDisplayOptions);
+    putEpubData(
+      { key: "epubGlobalDisplayOptions", displayOptions: newDisplayOptions },
+      true
+    );
   };
 
   const goToNote = (spineIndex, id) => {
@@ -127,6 +137,8 @@ export const AnnotationViewerV2 = ({
             sort={sort}
             setSort={setSortHelper}
             handleCloseAnnotation={handleCloseAnnotation}
+            displayOptions={displayOptions}
+            setDisplayOptions={setDisplayOptionsHelper}
           />
           {listComponent(tab, notes, memos)}
         </Box>
@@ -141,4 +153,6 @@ AnnotationViewerV2.propTypes = {
   setProgress: PropTypes.func.isRequired,
   setForceFocus: PropTypes.func.isRequired,
   clearHeaderHideTimeoutId: PropTypes.func.isRequired,
+  displayOptions: PropTypes.object.isRequired,
+  setDisplayOptions: PropTypes.func.isRequired,
 };
