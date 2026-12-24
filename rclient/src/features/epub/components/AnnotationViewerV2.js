@@ -13,7 +13,11 @@ import { AnnotationNotesList } from "./AnnotationNotesList";
 import { getSortedMemos, getSortedNotes } from "../epubUtils";
 import { AnnotationMemosList } from "./AnnotationMemosList";
 import { deleteEpubData, putEpubData } from "../../../api/IndexedDB/epubData";
-import { deleteNodesAndLiftChildren } from "../domUtils";
+import {
+  clearTemporaryMarks,
+  deleteNodesAndLiftChildren,
+  injectTemporaryMarkAndFocus,
+} from "../domUtils";
 import { DynamicMenuAndDialog } from "../../CustomComponents";
 
 export const AnnotationViewerV2 = ({
@@ -84,13 +88,20 @@ export const AnnotationViewerV2 = ({
   };
 
   const goToNote = (spineIndex, id) => {
+    clearTemporaryMarks();
     handleCloseAnnotation();
     setProgress(spineIndex, 0);
-    setForceFocus({
-      type: "element",
-      attributeName: "class",
-      attributeValue: id,
-    });
+    const noteRange =
+      epubObject.notes?.[spineIndex]?.[id]?.selectedRangeIndexed;
+    if (!noteRange?.startContainerId || !noteRange?.endContainerId) {
+      setForceFocus({
+        type: "element",
+        attributeName: "class",
+        attributeValue: id,
+      });
+      return;
+    }
+    injectTemporaryMarkAndFocus(noteRange, setForceFocus);
   };
 
   const listComponent = (tab, notes, memos) => {

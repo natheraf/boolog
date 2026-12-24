@@ -23,12 +23,11 @@ import LinkIcon from "@mui/icons-material/Link";
 import { AlertsContext } from "../../../context/Alerts";
 import {
   clearTemporaryMarks,
-  handleInjectingMarkToEpubNodes,
+  injectTemporaryMarkAndFocus,
   waitForElement,
 } from "../domUtils";
 import { handleSearchEpub } from "../epubUtils";
 import PropTypes from "prop-types";
-import { getNewId } from "../../../api/IndexedDB/common";
 import { useTheme } from "@emotion/react";
 import { EpubContext } from "./context/EpubState";
 import CloseIcon from "@mui/icons-material/Close";
@@ -176,31 +175,7 @@ export const SearchV2 = ({
         searchResultIndex,
       });
       goToAndPreloadImages(searchResult.spineIndex, 0);
-      waitForElement(`[nodeid='${searchResult.startContainerId}']`).then(() => {
-        const range = searchResult;
-        range.startContainer = document.querySelector(
-          `[nodeId="${range.startContainerId}"]`
-        );
-        range.endContainer = document.querySelector(
-          `[nodeId="${range.endContainerId}"]`
-        );
-        handleInjectingMarkToEpubNodes(
-          document,
-          null,
-          range,
-          "",
-          "temporary-mark"
-        );
-        waitForElement(".temporary-mark").then((element) => {
-          element.id = getNewId();
-          const forceFocus = {
-            type: "element",
-            attributeName: "id",
-            attributeValue: element.id,
-          };
-          setForceFocus(forceFocus);
-        });
-      });
+      injectTemporaryMarkAndFocus(searchResult, setForceFocus);
       handleClose();
     };
 

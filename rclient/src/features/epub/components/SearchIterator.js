@@ -3,12 +3,7 @@ import PropTypes from "prop-types";
 import { IconButton, Paper, Slide, Stack, Typography } from "@mui/material";
 import NavigateBeforeIcon from "@mui/icons-material/NavigateBefore";
 import NavigateNextIcon from "@mui/icons-material/NavigateNext";
-import {
-  clearTemporaryMarks,
-  handleInjectingMarkToEpubNodes,
-  waitForElement,
-} from "../domUtils";
-import { getNewId } from "../../../api/IndexedDB/common";
+import { injectTemporaryMarkAndFocus } from "../domUtils";
 import { EpubContext } from "./context/EpubState";
 import CloseIcon from "@mui/icons-material/Close";
 import MyLocationIcon from "@mui/icons-material/MyLocation";
@@ -49,7 +44,6 @@ export const SearchIterator = ({
 
   const handleGoToSearchResult = (chapterResultsIndex, searchResultIndex) => {
     clearTimeout(hideTimeoutId.current);
-    clearTemporaryMarks();
     const searchResult =
       searchResults[chapterResultsIndex].searchResults[searchResultIndex];
     setCurrentSearchSelection({
@@ -57,31 +51,7 @@ export const SearchIterator = ({
       searchResultIndex,
     });
     setProgressWithoutAddingHistory(searchResult.spineIndex, 0);
-    waitForElement(`[nodeid='${searchResult.startContainerId}']`).then(() => {
-      const range = searchResult;
-      range.startContainer = document.querySelector(
-        `[nodeId="${range.startContainerId}"]`
-      );
-      range.endContainer = document.querySelector(
-        `[nodeId="${range.endContainerId}"]`
-      );
-      handleInjectingMarkToEpubNodes(
-        document,
-        null,
-        range,
-        "",
-        "temporary-mark"
-      );
-      waitForElement(".temporary-mark").then((element) => {
-        element.id = getNewId();
-        const forceFocus = {
-          type: "element",
-          attributeName: "id",
-          attributeValue: element.id,
-        };
-        setForceFocus(forceFocus);
-      });
-    });
+    injectTemporaryMarkAndFocus(searchResult, setForceFocus);
   };
 
   const handleIterateNext = () => {
