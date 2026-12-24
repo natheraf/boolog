@@ -1,7 +1,7 @@
 ereader web app
 
-Node
-Express
-React
-PostgreSQL
-MongoDB
+- Node
+- Express
+- React
+- PostgreSQL
+- MongoDB
