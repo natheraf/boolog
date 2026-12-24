@@ -13,7 +13,13 @@ import { AnnotationNotesList } from "./AnnotationNotesList";
 import { getSortedMemos, getSortedNotes } from "../epubUtils";
 import { AnnotationMemosList } from "./AnnotationMemosList";
 import { deleteEpubData, putEpubData } from "../../../api/IndexedDB/epubData";
-import { deleteNodesAndLiftChildren } from "../domUtils";
+import { getNewId } from "../../../api/IndexedDB/common";
+import {
+  clearTemporaryMarks,
+  deleteNodesAndLiftChildren,
+  handleInjectingMarkToEpubNodes,
+  waitForElement,
+} from "../domUtils";
 import { DynamicMenuAndDialog } from "../../CustomComponents";
 
 export const AnnotationViewerV2 = ({
@@ -84,12 +90,45 @@ export const AnnotationViewerV2 = ({
   };
 
   const goToNote = (spineIndex, id) => {
+    clearTemporaryMarks();
     handleCloseAnnotation();
     setProgress(spineIndex, 0);
-    setForceFocus({
-      type: "element",
-      attributeName: "class",
-      attributeValue: id,
+    const noteRange =
+      epubObject.notes?.[spineIndex]?.[id]?.selectedRangeIndexed;
+    if (!noteRange?.startContainerId || !noteRange?.endContainerId) {
+      setForceFocus({
+        type: "element",
+        attributeName: "class",
+        attributeValue: id,
+      });
+      return;
+    }
+    waitForElement(`[nodeid="${noteRange.startContainerId}"]`).then(() => {
+      const focusRange = {
+        startContainer: document.querySelector(
+          `[nodeId="${noteRange.startContainerId}"]`
+        ),
+        startOffset: noteRange.startOffset,
+        endContainer: document.querySelector(
+          `[nodeId="${noteRange.endContainerId}"]`
+        ),
+        endOffset: noteRange.endOffset,
+      };
+      handleInjectingMarkToEpubNodes(
+        document,
+        null,
+        focusRange,
+        "",
+        "temporary-mark"
+      );
+      waitForElement(".temporary-mark").then((element) => {
+        element.id = getNewId();
+        setForceFocus({
+          type: "element",
+          attributeName: "id",
+          attributeValue: element.id,
+        });
+      });
     });
   };
 
