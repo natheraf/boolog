@@ -212,6 +212,7 @@ const Reader = ({ epubObject, setOpenEpubReader }) => {
                 }
                 displayOptions={displayOptions}
                 formatMenuIsOpen={formatMenuIsOpen}
+                handleClose={handleClose}
               />
             ) : (
               <Stack
