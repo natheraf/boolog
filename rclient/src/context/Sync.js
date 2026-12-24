@@ -33,7 +33,9 @@ let ranOnce = false;
 
 export const Sync = ({ children }) => {
   const userInfoContext = React.useContext(UserInfoContext);
-  const [isLoading, setIsLoading] = React.useState(true);
+  const [isLoading, setIsLoading] = React.useState(
+    userInfoContext.isLoggedIn()
+  );
   const [loadingProgress, setLoadingProgress] = React.useState([
     { label: "Syncing Drive Files...", finished: false },
     { label: "Syncing Epub Data...", finished: false },

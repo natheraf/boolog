@@ -42,6 +42,8 @@ jobs:
           P=$HOME/actions-runner/boolog-preview
           cp $P/client.env rclient/.env
           cp $P/server.env server/.env
+          mkdir -p server/git_ignore
+          cp $P/Great_Gatsby.epub server/git_ignore/
           docker compose --env-file $P/preview.env -p boolog-preview up -d --build --remove-orphans
           docker image prune -f
 
