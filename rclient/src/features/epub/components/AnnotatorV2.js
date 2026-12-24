@@ -34,7 +34,6 @@ export const AnnotatorV2 = ({
   const highlightMouseUpTimeout = 200;
 
   const openAnnotator = Boolean(anchorEl);
-  // Highlights stay visible while the annotator is open so a chosen color does not vanish mid-edit.
   const highlightsHidden = !displayOptions.showHighlights && !openAnnotator;
 
   const appearTop = React.useRef(true);
