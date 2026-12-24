@@ -371,6 +371,7 @@ export const AnnotatorV2 = ({
     note: (
       <AnnotatorNotes
         epubObject={epubObject}
+        displayOptions={displayOptions}
         spineIndex={spineIndex}
         selectedText={selectedText.current}
         anchorEl={anchorEl}

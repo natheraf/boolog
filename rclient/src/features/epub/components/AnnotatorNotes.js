@@ -8,6 +8,7 @@ import { deleteEpubData, putEpubData } from "../../../api/IndexedDB/epubData";
 import {
   changePermanentMarksToTemporary,
   changeTemporaryMarksToPermanent,
+  handleDeleteMark,
 } from "../domUtils";
 import { getNewId } from "../../../api/IndexedDB/common";
 import { AnnotatorHeader } from "./AnnotatorHeader";
@@ -21,6 +22,7 @@ export const AnnotatorNotes = ({
   attachContextMenuListenersToMarks,
   formatting,
   handleCloseAnnotator,
+  displayOptions,
 }) => {
   const noteIdAttribute = "noteid";
   const noteId = React.useRef(
@@ -133,6 +135,9 @@ export const AnnotatorNotes = ({
       handleUpdateHighlight(noteid, highlightColor);
       putEpubData(notes[spineIndex][noteid]);
       setCanClear(true);
+      if (!displayOptions.showHighlights) {
+        handleDeleteMark(noteid);
+      }
     } else {
       if (notes[spineIndex][noteid].hasOwnProperty("key")) {
         deleteEpubData(notes[spineIndex][noteid]);
@@ -224,4 +229,5 @@ AnnotatorNotes.propTypes = {
   attachContextMenuListenersToMarks: PropTypes.func.isRequired,
   formatting: PropTypes.object.isRequired,
   handleCloseAnnotator: PropTypes.func.isRequired,
+  displayOptions: PropTypes.object.isRequired,
 };
