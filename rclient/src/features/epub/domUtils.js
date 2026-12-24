@@ -548,6 +548,7 @@ export const isIOS = () => {
 
 export const handleShowCursor = (element, show) => {
   element.style.cursor = show ? "auto" : "none";
+  element.style.setProperty("--reader-cursor", show ? "pointer" : "none");
 };
 
 export const handleMouseMoveHiderOnTimeout = (
