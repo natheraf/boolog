@@ -3,7 +3,7 @@ const { EPub } = require("epub2");
 const { RecursiveCharacterTextSplitter } = require("@langchain/textsplitters");
 
 const parseEpub = async (file) => {
-  const epub = await EPub.createAsync(file.buffer ?? file);
+  const epub = await EPub.createAsync(file.buffer);
   const chapters = [];
   for (const [index, chapter] of epub.flow.entries()) {
     const text = await epub.getChapterAsync(chapter.id);
