@@ -1,6 +1,14 @@
 import * as React from "react";
 import PropTypes from "prop-types";
-import { AppBar, IconButton, Paper, Stack, Tooltip } from "@mui/material";
+import {
+  AppBar,
+  Checkbox,
+  FormControlLabel,
+  IconButton,
+  Paper,
+  Stack,
+  Tooltip,
+} from "@mui/material";
 import { SmallTab, SmallTabs } from "../../CustomComponents";
 import BorderColorIcon from "@mui/icons-material/BorderColor";
 import StickyNote2Icon from "@mui/icons-material/StickyNote2";
@@ -13,6 +21,8 @@ export const AnnotationHeader = ({
   sort,
   setSort,
   handleCloseAnnotation,
+  displayOptions,
+  setDisplayOptions,
 }) => {
   const tabOptions = [
     { title: "Notes", icon: BorderColorIcon, value: "notes" },
@@ -22,6 +32,13 @@ export const AnnotationHeader = ({
 
   const handleOnChangeTab = (_event, index) => {
     setTab(tabOptions[index].value);
+  };
+
+  const handleHideHighlightsOnChange = (event) => {
+    setDisplayOptions({
+      ...displayOptions,
+      showHighlights: !event.target.checked,
+    });
   };
 
   return (
@@ -66,6 +83,16 @@ export const AnnotationHeader = ({
           </Tooltip>
         </Stack>
         <AnnotationSort tab={tab} sort={sort} setSort={setSort} />
+        <FormControlLabel
+          control={<Checkbox size="small" sx={{ color: "inherit" }} />}
+          checked={!displayOptions.showHighlights}
+          onChange={handleHideHighlightsOnChange}
+          label="Hide highlights in book"
+          slotProps={{
+            typography: { variant: "subtitle2", sx: { color: "inherit" } },
+          }}
+          sx={{ marginLeft: 1 }}
+        />
       </Stack>
     </AppBar>
   );
@@ -77,4 +104,6 @@ AnnotationHeader.propTypes = {
   sort: PropTypes.object.isRequired,
   setSort: PropTypes.func.isRequired,
   handleCloseAnnotation: PropTypes.func.isRequired,
+  displayOptions: PropTypes.object.isRequired,
+  setDisplayOptions: PropTypes.func.isRequired,
 };

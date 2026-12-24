@@ -202,6 +202,8 @@ export const HeaderV2 = ({
               setProgress={setProgressWithoutAddingHistory}
               setForceFocus={setForceFocus}
               clearHeaderHideTimeoutId={clearHeaderHideTimeoutId}
+              displayOptions={displayOptions}
+              setDisplayOptions={setDisplayOptions}
             />
             <EpubFormatterV2
               epubObject={epubObject}

@@ -8,6 +8,7 @@ import { deleteEpubData, putEpubData } from "../../../api/IndexedDB/epubData";
 import {
   changePermanentMarksToTemporary,
   changeTemporaryMarksToPermanent,
+  clearTemporaryMarks,
 } from "../domUtils";
 import { getNewId } from "../../../api/IndexedDB/common";
 import { AnnotatorHeader } from "./AnnotatorHeader";
@@ -138,6 +139,7 @@ export const AnnotatorNotes = ({
         deleteEpubData(notes[spineIndex][noteid]);
       }
       delete notes[spineIndex][noteid];
+      clearTemporaryMarks();
       changePermanentMarksToTemporary(noteid);
       setCanClear(false);
     }

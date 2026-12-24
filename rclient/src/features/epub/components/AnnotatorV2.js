@@ -34,6 +34,7 @@ export const AnnotatorV2 = ({
   const highlightMouseUpTimeout = 200;
 
   const openAnnotator = Boolean(anchorEl);
+  const highlightsHidden = !displayOptions.showHighlights && !openAnnotator;
 
   const appearTop = React.useRef(true);
   const selectedText = React.useRef(null);
@@ -312,6 +313,9 @@ export const AnnotatorV2 = ({
   };
 
   const placeHighlights = () => {
+    if (highlightsHidden) {
+      return;
+    }
     const spineIndexNotes = notes[spineIndex] ?? [];
     for (const [noteId, entry] of Object.entries(spineIndexNotes)) {
       const selectedRange = structuredClone(entry.selectedRangeIndexed);
@@ -362,7 +366,7 @@ export const AnnotatorV2 = ({
       content.removeEventListener("touchend", handleTouchSelect);
       content.removeEventListener("touchstart", clearTemporaryMarks);
     };
-  }, [displayOptions.view, spineIndex]);
+  }, [displayOptions.view, highlightsHidden, spineIndex]);
 
   const components = anchorEl && {
     note: (
