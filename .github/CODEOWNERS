@@ -1,0 +1,5 @@
+# Each line: <path pattern> <owner>
+# Owners are GitHub usernames prefixed with @.
+
+# Default owner for the entire repository
+* @natheraf
