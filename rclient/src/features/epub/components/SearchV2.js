@@ -171,6 +171,7 @@ export const SearchV2 = ({
 
   const searchResultHandleOnClick =
     (chapterResultsIndex, searchResultIndex, searchResult) => () => {
+      clearTemporaryMarks();
       setCurrentSearchSelection({
         chapterResultsIndex,
         searchResultIndex,
