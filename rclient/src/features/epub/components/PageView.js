@@ -20,6 +20,7 @@ export const PageView = ({
   displayOptions,
   setProgress,
   setProgressWithoutAddingHistory,
+  handleClose,
 }) => {
   const epubBody = document.getElementById("epub-body");
   const spine = epubObject.spine;
@@ -54,8 +55,11 @@ export const PageView = ({
     const totalPages = getTotalPages();
     const isLastPage = currentPage + 1 === totalPages;
     if (isLastPage) {
-      const newSpineIndex = Math.min(spineIndex + 1, spine.length - 1);
-      setProgress(newSpineIndex, 0);
+      if (spineIndex === spine.length - 1) {
+        handleClose();
+        return;
+      }
+      setProgress(spineIndex + 1, 0);
       setCurrentPage(0);
     } else {
       setProgress(spineIndex, (currentPage + 1) / totalPages);
@@ -363,4 +367,5 @@ PageView.propTypes = {
   displayOptions: PropTypes.object.isRequired,
   setProgress: PropTypes.func.isRequired,
   setProgressWithoutAddingHistory: PropTypes.func.isRequired,
+  handleClose: PropTypes.func.isRequired,
 };
