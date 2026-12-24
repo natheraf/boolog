@@ -551,17 +551,14 @@ export const handleShowCursor = (element, show) => {
 };
 
 export const handleMouseMoveHiderOnTimeout = (
-  event,
   epubBody,
   hideCursorTimeoutId
 ) => {
   handleShowCursor(epubBody, true);
   clearTimeout(hideCursorTimeoutId.current);
-  if (event.target.classList.contains("epub-node")) {
-    hideCursorTimeoutId.current = setTimeout(() => {
-      handleShowCursor(epubBody, false);
-    }, 5000);
-  }
+  hideCursorTimeoutId.current = setTimeout(() => {
+    handleShowCursor(epubBody, false);
+  }, 5000);
 };
 
 export const updateNoteMarksOrDeleteInDOM = (note, deleteMark) => {
