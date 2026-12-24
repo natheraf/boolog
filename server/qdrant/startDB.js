@@ -1,4 +1,5 @@
 const { getQdrantClient } = require("./database");
+const { requireEmbedHost } = require("./embedHost");
 
 const getVectorSize = (info) => {
   const vectors = info.config.params.vectors;
@@ -49,10 +50,8 @@ async function ensurePayloadIndexes(client, name, fields) {
 }
 
 async function getEmbeddingSize() {
-  if (!process.env.EMBED_HOST) {
-    throw new Error("EMBED_HOST is not set");
-  }
-  const res = await fetch(process.env.EMBED_HOST, {
+  const embedHost = requireEmbedHost();
+  const res = await fetch(embedHost, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ input: ["dimension probe"] }),
