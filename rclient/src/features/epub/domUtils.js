@@ -1,3 +1,4 @@
+import { getNewId } from "../../api/IndexedDB/common";
 import {
   getSearchPreview,
   getXPathSearchExpression,
@@ -437,6 +438,31 @@ export const clearTemporaryMarks = () => {
       document.getElementsByClassName("temporary-mark")
     );
   }
+};
+
+export const injectTemporaryMarkAndFocus = (rangeSource, setForceFocus) => {
+  clearTemporaryMarks();
+  waitForElement(`[nodeid="${rangeSource.startContainerId}"]`).then(() => {
+    const range = {
+      startContainer: document.querySelector(
+        `[nodeId="${rangeSource.startContainerId}"]`
+      ),
+      startOffset: rangeSource.startOffset,
+      endContainer: document.querySelector(
+        `[nodeId="${rangeSource.endContainerId}"]`
+      ),
+      endOffset: rangeSource.endOffset,
+    };
+    handleInjectingMarkToEpubNodes(document, null, range, "", "temporary-mark");
+    waitForElement(".temporary-mark").then((element) => {
+      element.id = getNewId();
+      setForceFocus({
+        type: "element",
+        attributeName: "id",
+        attributeValue: element.id,
+      });
+    });
+  });
 };
 
 export const trimSelectedRange = (range) => {

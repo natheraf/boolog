@@ -13,12 +13,10 @@ import { AnnotationNotesList } from "./AnnotationNotesList";
 import { getSortedMemos, getSortedNotes } from "../epubUtils";
 import { AnnotationMemosList } from "./AnnotationMemosList";
 import { deleteEpubData, putEpubData } from "../../../api/IndexedDB/epubData";
-import { getNewId } from "../../../api/IndexedDB/common";
 import {
   clearTemporaryMarks,
   deleteNodesAndLiftChildren,
-  handleInjectingMarkToEpubNodes,
-  waitForElement,
+  injectTemporaryMarkAndFocus,
 } from "../domUtils";
 import { DynamicMenuAndDialog } from "../../CustomComponents";
 
@@ -103,33 +101,7 @@ export const AnnotationViewerV2 = ({
       });
       return;
     }
-    waitForElement(`[nodeid="${noteRange.startContainerId}"]`).then(() => {
-      const focusRange = {
-        startContainer: document.querySelector(
-          `[nodeId="${noteRange.startContainerId}"]`
-        ),
-        startOffset: noteRange.startOffset,
-        endContainer: document.querySelector(
-          `[nodeId="${noteRange.endContainerId}"]`
-        ),
-        endOffset: noteRange.endOffset,
-      };
-      handleInjectingMarkToEpubNodes(
-        document,
-        null,
-        focusRange,
-        "",
-        "temporary-mark"
-      );
-      waitForElement(".temporary-mark").then((element) => {
-        element.id = getNewId();
-        setForceFocus({
-          type: "element",
-          attributeName: "id",
-          attributeValue: element.id,
-        });
-      });
-    });
+    injectTemporaryMarkAndFocus(noteRange, setForceFocus);
   };
 
   const listComponent = (tab, notes, memos) => {
