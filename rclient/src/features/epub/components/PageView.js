@@ -90,7 +90,7 @@ export const PageView = ({
         `[${attributeName}="${attributeValue}"]`
       );
     }
-    if (element !== null) {
+    if (element) {
       const elementRect = element.getBoundingClientRect();
       const contentRect = document
         .getElementById("content")
