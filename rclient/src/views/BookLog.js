@@ -183,7 +183,10 @@ export const BookLog = () => {
           }).then((res) => {
             data.epubObject = Object.assign(data.epubObject, res, {
               formatting: globalFormatting.formatting,
-              displayOptions: globalDisplayOptions.displayOptions,
+              displayOptions: {
+                ...defaultDisplayOptions,
+                ...globalDisplayOptions.displayOptions,
+              },
             });
             setOpenEpubReader(Boolean(data.epubObject));
             setEpub({ object: data.epubObject, entryId: id });

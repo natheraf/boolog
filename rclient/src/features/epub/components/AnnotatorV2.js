@@ -312,6 +312,9 @@ export const AnnotatorV2 = ({
   };
 
   const placeHighlights = () => {
+    if (!displayOptions.showHighlights) {
+      return;
+    }
     const spineIndexNotes = notes[spineIndex] ?? [];
     for (const [noteId, entry] of Object.entries(spineIndexNotes)) {
       const selectedRange = structuredClone(entry.selectedRangeIndexed);
@@ -362,7 +365,7 @@ export const AnnotatorV2 = ({
       content.removeEventListener("touchend", handleTouchSelect);
       content.removeEventListener("touchstart", clearTemporaryMarks);
     };
-  }, [displayOptions.view, spineIndex]);
+  }, [displayOptions.view, displayOptions.showHighlights, spineIndex]);
 
   const components = anchorEl && {
     note: (
