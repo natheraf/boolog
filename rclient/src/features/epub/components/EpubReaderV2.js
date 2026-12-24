@@ -153,7 +153,10 @@ const Reader = ({ epubObject, setOpenEpubReader }) => {
 
   React.useEffect(() => {
     const handleOnKeyDown = (event) => {
-      if (["INPUT", "TEXTAREA"].includes(document.activeElement.tagName)) {
+      if (["INPUT", "TEXTAREA"].includes(document.activeElement?.tagName)) {
+        return;
+      }
+      if (event.ctrlKey || event.metaKey || event.altKey) {
         return;
       }
       if (["/", "?"].includes(event.key)) {

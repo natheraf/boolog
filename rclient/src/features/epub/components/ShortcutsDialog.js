@@ -18,7 +18,10 @@ const shortcutSections = [
   {
     title: "Navigate",
     shortcuts: [
-      { keys: "Ctrl/Cmd + ←", description: "Previous chapter" },
+      {
+        keys: "Ctrl/Cmd + ←",
+        description: "Start of the current part, or the previous chapter",
+      },
       { keys: "Ctrl/Cmd + →", description: "Next chapter" },
       {
         keys: "Shift + ←",
@@ -53,13 +56,16 @@ const shortcutSections = [
   {
     title: "Annotation menu",
     shortcuts: [
-      { keys: "Ctrl/Cmd + C", description: "Copy highlighted text" },
+      {
+        keys: "Ctrl/Cmd + C",
+        description: "Copy highlighted text when nothing is selected",
+      },
     ],
   },
   {
     title: "General",
     shortcuts: [
-      { keys: "/", description: "Show keyboard shortcuts" },
+      { keys: "/ or ?", description: "Show keyboard shortcuts" },
       { keys: "Esc", description: "Close dialog, or exit the reader" },
     ],
   },
