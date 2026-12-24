@@ -34,6 +34,8 @@ export const AnnotatorV2 = ({
   const highlightMouseUpTimeout = 200;
 
   const openAnnotator = Boolean(anchorEl);
+  // Highlights stay visible while the annotator is open so a chosen color does not vanish mid-edit.
+  const highlightsHidden = !displayOptions.showHighlights && !openAnnotator;
 
   const appearTop = React.useRef(true);
   const selectedText = React.useRef(null);
@@ -312,7 +314,7 @@ export const AnnotatorV2 = ({
   };
 
   const placeHighlights = () => {
-    if (!displayOptions.showHighlights) {
+    if (highlightsHidden) {
       return;
     }
     const spineIndexNotes = notes[spineIndex] ?? [];
@@ -365,13 +367,12 @@ export const AnnotatorV2 = ({
       content.removeEventListener("touchend", handleTouchSelect);
       content.removeEventListener("touchstart", clearTemporaryMarks);
     };
-  }, [displayOptions.view, displayOptions.showHighlights, spineIndex]);
+  }, [displayOptions.view, highlightsHidden, spineIndex]);
 
   const components = anchorEl && {
     note: (
       <AnnotatorNotes
         epubObject={epubObject}
-        displayOptions={displayOptions}
         spineIndex={spineIndex}
         selectedText={selectedText.current}
         anchorEl={anchorEl}

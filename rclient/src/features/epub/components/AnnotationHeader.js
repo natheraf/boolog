@@ -34,9 +34,11 @@ export const AnnotationHeader = ({
     setTab(tabOptions[index].value);
   };
 
-  const handleCheckedOnChange = (key) => (event) => {
-    const checked = event.target.checked;
-    setDisplayOptions({ ...displayOptions, [key]: checked });
+  const handleHideHighlightsOnChange = (event) => {
+    setDisplayOptions({
+      ...displayOptions,
+      showHighlights: !event.target.checked,
+    });
   };
 
   return (
@@ -83,9 +85,9 @@ export const AnnotationHeader = ({
         <AnnotationSort tab={tab} sort={sort} setSort={setSort} />
         <FormControlLabel
           control={<Checkbox size="small" sx={{ color: "inherit" }} />}
-          checked={displayOptions.showHighlights}
-          onChange={handleCheckedOnChange("showHighlights")}
-          label="Show highlights"
+          checked={!displayOptions.showHighlights}
+          onChange={handleHideHighlightsOnChange}
+          label="Hide highlights in book"
           slotProps={{
             typography: { variant: "subtitle2", sx: { color: "inherit" } },
           }}
