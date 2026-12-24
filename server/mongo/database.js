@@ -1,16 +1,25 @@
 const ROLES = ["super_admin", "admin", "user"];
 
-const getDatabase = (dbName) =>
-  new Promise((resolve, reject) => {
-    const { MongoClient } = require("mongodb");
+let connectionPromise = null;
 
+const connect = () => {
+  if (!connectionPromise) {
+    const { MongoClient } = require("mongodb");
     const url = process.env.MONGODB_URI || "mongodb://localhost:27017";
     const client = new MongoClient(url);
-
-    client
+    connectionPromise = client
       .connect()
-      .then((res) => resolve(res.db(dbName)))
-      .catch((error) => reject(error));
-  });
+      .then(() => client)
+      .catch((error) => {
+        connectionPromise = null;
+        client.close().catch(() => {});
+        throw error;
+      });
+  }
+  return connectionPromise;
+};
+
+const getDatabase = (dbName) =>
+  connect().then((client) => client.db(dbName));
 
 module.exports = { getDatabase, ROLES };
