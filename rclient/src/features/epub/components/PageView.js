@@ -10,6 +10,8 @@ import {
 import { handlePathHref } from "../epubUtils";
 import { ChapterNavigator } from "./ChapterNavigator";
 
+const EXIT_CONFIRM_RESET_MS = 5000;
+
 export const PageView = ({
   epubObject,
   spineIndex,
@@ -33,6 +35,8 @@ export const PageView = ({
   );
   const firstTouchXRef = React.useRef(null);
   const firstTouchYRef = React.useRef(null);
+  const exitArmedRef = React.useRef(false);
+  const exitResetTimerRef = React.useRef(null);
 
   const getTotalPages = () =>
     document.getElementById("content")
@@ -51,12 +55,38 @@ export const PageView = ({
   const [isLoading, setIsLoading] = React.useState(true);
   const hideCursorTimeoutId = React.useState();
 
+  const clearExitResetTimer = () => {
+    if (exitResetTimerRef.current !== null) {
+      clearTimeout(exitResetTimerRef.current);
+      exitResetTimerRef.current = null;
+    }
+  };
+
+  const disarmExit = () => {
+    exitArmedRef.current = false;
+    clearExitResetTimer();
+  };
+
+  const armExit = () => {
+    exitArmedRef.current = true;
+    clearExitResetTimer();
+    exitResetTimerRef.current = setTimeout(() => {
+      exitResetTimerRef.current = null;
+      exitArmedRef.current = false;
+    }, EXIT_CONFIRM_RESET_MS);
+  };
+
   const handleNextPage = () => {
     const totalPages = getTotalPages();
     const isLastPage = currentPage + 1 === totalPages;
     if (isLastPage) {
       if (spineIndex === spine.length - 1) {
-        handleClose();
+        if (exitArmedRef.current) {
+          disarmExit();
+          handleClose();
+        } else {
+          armExit();
+        }
         return;
       }
       setProgress(spineIndex + 1, 0);
@@ -68,6 +98,7 @@ export const PageView = ({
   };
 
   const handlePreviousPage = () => {
+    disarmExit();
     const totalPages = getTotalPages();
     const isFirstPage = currentPage === 0;
     if (isFirstPage) {
@@ -282,6 +313,15 @@ export const PageView = ({
       setIsLoading(false);
     });
   }, [forceFocus, formatting]);
+
+  React.useEffect(() => {
+    return () => {
+      if (exitResetTimerRef.current !== null) {
+        clearTimeout(exitResetTimerRef.current);
+        exitResetTimerRef.current = null;
+      }
+    };
+  }, []);
 
   return (
     <>
