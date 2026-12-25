@@ -20,6 +20,7 @@ export const ViewRenderer = ({
   setProgressWithoutAddingHistory,
   displayOptions,
   formatMenuIsOpen,
+  handleClose,
 }) => {
   const viewMap = new Map([
     [
@@ -50,6 +51,7 @@ export const ViewRenderer = ({
         displayOptions={displayOptions}
         setProgress={setProgress}
         setProgressWithoutAddingHistory={setProgressWithoutAddingHistory}
+        handleClose={handleClose}
       />,
     ],
   ]);
@@ -80,4 +82,5 @@ ViewRenderer.propTypes = {
   setProgressWithoutAddingHistory: PropTypes.func.isRequired,
   displayOptions: PropTypes.object.isRequired,
   formatMenuIsOpen: PropTypes.bool.isRequired,
+  handleClose: PropTypes.func.isRequired,
 };

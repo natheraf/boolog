@@ -261,9 +261,9 @@ export const ScrollView = ({
     isMouseDown.current = false;
     onScroll();
   };
-  const handleMouseMove = (event) => {
+  const handleMouseMove = () => {
     handleShowCursor(epubBody, true);
-    handleMouseMoveHiderOnTimeout(event, epubBody, hideCursorTimeoutId);
+    handleMouseMoveHiderOnTimeout(epubBody, hideCursorTimeoutId);
   };
 
   React.useEffect(() => {

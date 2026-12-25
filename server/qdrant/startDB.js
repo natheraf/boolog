@@ -1,4 +1,5 @@
 const { getQdrantClient } = require("./database");
+const { requireEmbedHost } = require("./embedHost");
 
 const getVectorSize = (info) => {
   const vectors = info.config.params.vectors;
@@ -19,7 +20,7 @@ async function ensureCollectionExists(client, name, vectorSize) {
       console.error(
         `"${name}" holds ${existingVectorSize}-dim vectors but ${process.env.EMBED_HOST} ` +
           `now returns ${vectorSize}. Re-run with "drop" to rebuild, or point EMBED_HOST ` +
-          `back at a ${existing}-dim model.`
+          `back at a ${existingVectorSize}-dim model.`
       );
     }
     return;
@@ -30,7 +31,7 @@ async function ensureCollectionExists(client, name, vectorSize) {
       distance: "Cosine",
     },
   });
-    console.log(`Qdrant Collection "${name}" created (${vectorSize}-dim).`);
+  console.log(`Qdrant Collection "${name}" created (${vectorSize}-dim).`);
 }
 
 async function ensurePayloadIndexes(client, name, fields) {
@@ -49,7 +50,8 @@ async function ensurePayloadIndexes(client, name, fields) {
 }
 
 async function getEmbeddingSize() {
-  const res = await fetch(process.env.EMBED_HOST, {
+  const embedHost = requireEmbedHost();
+  const res = await fetch(embedHost, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ input: ["dimension probe"] }),
@@ -65,6 +67,7 @@ async function getEmbeddingSize() {
 module.exports = async (drop) => {
   const COLLECTION = "books";
   const client = getQdrantClient();
+  const vectorSize = await getEmbeddingSize();
   if (drop) {
     try {
       await client.deleteCollection(COLLECTION);
@@ -72,7 +75,6 @@ module.exports = async (drop) => {
       console.log(`Unable to drop "${COLLECTION}": ${error.message}`);
     }
   }
-  const vectorSize = await getEmbeddingSize();
   await ensureCollectionExists(client, COLLECTION, vectorSize);
   await ensurePayloadIndexes(client, COLLECTION, {
     epubId: "keyword",

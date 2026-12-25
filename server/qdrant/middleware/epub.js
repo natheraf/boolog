@@ -1,9 +1,10 @@
 const { randomUUID } = require("node:crypto");
 const { EPub } = require("epub2");
 const { RecursiveCharacterTextSplitter } = require("@langchain/textsplitters");
+const { requireEmbedHost } = require("../embedHost");
 
 const parseEpub = async (file) => {
-  const epub = await EPub.createAsync(file);
+  const epub = await EPub.createAsync(file.buffer);
   const chapters = [];
   for (const [index, chapter] of epub.flow.entries()) {
     const text = await epub.getChapterAsync(chapter.id);
@@ -42,7 +43,8 @@ const toEmbeddable = (chunk) =>
   `title: ${chunk.title || "none"} | text: ${chunk.text}`;
 
 async function embedBatch(input) {
-  const res = await fetch(process.env.EMBED_HOST, {
+  const embedHost = requireEmbedHost();
+  const res = await fetch(embedHost, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ input }),

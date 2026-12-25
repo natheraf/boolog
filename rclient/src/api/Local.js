@@ -156,6 +156,7 @@ export const defaultDisplayOptions = {
   showPageNavigator: true,
   showSpineNavigator: true,
   showDividers: true,
+  showHighlights: true,
   autoHideHeader: false,
   view: "page",
 };

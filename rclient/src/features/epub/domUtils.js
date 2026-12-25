@@ -1,3 +1,4 @@
+import { getNewId } from "../../api/IndexedDB/common";
 import {
   getSearchPreview,
   getXPathSearchExpression,
@@ -439,6 +440,31 @@ export const clearTemporaryMarks = () => {
   }
 };
 
+export const injectTemporaryMarkAndFocus = (rangeSource, setForceFocus) => {
+  clearTemporaryMarks();
+  waitForElement(`[nodeid="${rangeSource.startContainerId}"]`).then(() => {
+    const range = {
+      startContainer: document.querySelector(
+        `[nodeId="${rangeSource.startContainerId}"]`
+      ),
+      startOffset: rangeSource.startOffset,
+      endContainer: document.querySelector(
+        `[nodeId="${rangeSource.endContainerId}"]`
+      ),
+      endOffset: rangeSource.endOffset,
+    };
+    handleInjectingMarkToEpubNodes(document, null, range, "", "temporary-mark");
+    waitForElement(".temporary-mark").then((element) => {
+      element.id = getNewId();
+      setForceFocus({
+        type: "element",
+        attributeName: "id",
+        attributeValue: element.id,
+      });
+    });
+  });
+};
+
 export const trimSelectedRange = (range) => {
   let startOffset = range.startOffset;
   const startTextContent = range.startContainer.textContent;
@@ -522,20 +548,18 @@ export const isIOS = () => {
 
 export const handleShowCursor = (element, show) => {
   element.style.cursor = show ? "auto" : "none";
+  element.style.setProperty("--reader-cursor", show ? "pointer" : "none");
 };
 
 export const handleMouseMoveHiderOnTimeout = (
-  event,
   epubBody,
   hideCursorTimeoutId
 ) => {
   handleShowCursor(epubBody, true);
   clearTimeout(hideCursorTimeoutId.current);
-  if (event.target.classList.contains("epub-node")) {
-    hideCursorTimeoutId.current = setTimeout(() => {
-      handleShowCursor(epubBody, false);
-    }, 5000);
-  }
+  hideCursorTimeoutId.current = setTimeout(() => {
+    handleShowCursor(epubBody, false);
+  }, 5000);
 };
 
 export const updateNoteMarksOrDeleteInDOM = (note, deleteMark) => {
