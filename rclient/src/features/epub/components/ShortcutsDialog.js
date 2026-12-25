@@ -83,11 +83,6 @@ export const ShortcutsDialog = ({ open, onClose }) => {
     if (open === false) {
       return undefined;
     }
-    // The reader's key handlers listen on document in the bubble phase.
-    // Stopping every other key here, in the capture phase, keeps them idle
-    // while this dialog is open. Escape and Tab pass through to MUI's modal
-    // handling: Escape closes this dialog (the topmost modal), Tab keeps
-    // focus trapped inside it.
     const handleOnKeyDownCapture = (event) => {
       if (event.key === "Escape" || event.key === "Tab") {
         return;
