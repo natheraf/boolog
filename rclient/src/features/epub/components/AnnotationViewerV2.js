@@ -141,7 +141,7 @@ export const AnnotationViewerV2 = ({
         open={openAnnotation}
         onClose={handleCloseAnnotation}
       >
-        <Box sx={{ width: "100%" }}>
+        <Box sx={{ width }}>
           <AnnotationHeader
             tab={tab}
             setTab={setTab}
