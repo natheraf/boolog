@@ -35,7 +35,7 @@ export const SideButtons = ({
           width: "100%",
           height: "100%",
           position: "relative",
-          cursor: "pointer",
+          cursor: "var(--reader-cursor, pointer)",
           zIndex: 1,
           backgroundColor: formatting.pageColor,
         }}
@@ -62,7 +62,7 @@ export const SideButtons = ({
           width: "100%",
           height: "100%",
           position: "relative",
-          cursor: "pointer",
+          cursor: "var(--reader-cursor, pointer)",
           zIndex: 1,
           backgroundColor: formatting.pageColor,
         }}

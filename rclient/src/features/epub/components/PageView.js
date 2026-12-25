@@ -226,9 +226,9 @@ export const PageView = ({
     }
   };
 
-  const handleMouseMove = (event) => {
+  const handleMouseMove = () => {
     handleShowCursor(epubBody, true);
-    handleMouseMoveHiderOnTimeout(event, epubBody, hideCursorTimeoutId);
+    handleMouseMoveHiderOnTimeout(epubBody, hideCursorTimeoutId);
   };
 
   const handleTouchStart = (event) => {
