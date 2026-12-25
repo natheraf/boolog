@@ -282,15 +282,6 @@ export const processEpub = (epubObject) => {
     content.backCount = index - chapterMeta[chapterIndex].spineStartIndex;
   }
 
-  const end = document.createElement("div");
-  end.id = "inner-content";
-  end.innerHTML = "<h1>Fin</h1>";
-  spineStack.push({
-    element: end.outerHTML,
-    label: "End",
-    onGoingWordCount: wordCountAccumulator,
-  });
-
   const forceValueAsArray = (obj, key) => {
     return Array.isArray(obj[key]) === false ? [obj[key]] : obj[key];
   };
