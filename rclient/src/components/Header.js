@@ -41,12 +41,6 @@ export const Header = () => {
             >
               <Typography variant="h6">Library</Typography>
             </Link>
-            <Link
-              to={"/books/search"}
-              style={{ textDecoration: "none", color: "white" }}
-            >
-              <Typography variant="h6">Search</Typography>
-            </Link>
           </Stack>
           <Stack spacing={2} direction="row" alignItems={"center"}>
             <Tooltip title="Project Repository">
