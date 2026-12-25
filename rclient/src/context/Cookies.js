@@ -7,10 +7,14 @@ export const parseCookies = (cookieString) => {
     .forEach((str) => {
       const key = str.substring(0, str.indexOf("=")).trim();
       if (key) {
-        const obj = JSON.parse(
-          str.substring(str.indexOf("{"), str.lastIndexOf("."))
-        );
-        res[key] = obj;
+        try {
+          const obj = JSON.parse(
+            str.substring(str.indexOf("{"), str.lastIndexOf("."))
+          );
+          res[key] = obj;
+        } catch {
+          // Other apps on this host set cookies too; skip what we cannot parse.
+        }
       }
     });
   return res;
