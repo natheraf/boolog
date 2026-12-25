@@ -11,6 +11,7 @@ import { AnnotatorV2 } from "./AnnotatorV2";
 import { waitForElement } from "../domUtils";
 import { EpubProvider } from "./context/EpubProvider";
 import { SearchIterator } from "./SearchIterator";
+import { ShortcutsDialog } from "./ShortcutsDialog";
 
 export const EpubReaderV2 = ({ epubObject, setOpenEpubReader }) => {
   return (
@@ -56,6 +57,8 @@ const Reader = ({ epubObject, setOpenEpubReader }) => {
   const [annotatorAnchorEl, setAnnotatorAnchorEl] = React.useState(null);
 
   const [renderAnnotator, setRenderAnnotator] = React.useState(false);
+  const [shortcutsDialogIsOpen, setShortcutsDialogIsOpen] =
+    React.useState(false);
 
   console.log(epubObject);
   const handleClose = () => {
@@ -146,6 +149,23 @@ const Reader = ({ epubObject, setOpenEpubReader }) => {
     return () => {
       imageObjectURLs.current.keys().forEach(URL.revokeObjectURL);
     };
+  }, []);
+
+  React.useEffect(() => {
+    const handleOnKeyDown = (event) => {
+      if (["INPUT", "TEXTAREA"].includes(document.activeElement?.tagName)) {
+        return;
+      }
+      if (event.ctrlKey || event.metaKey || event.altKey) {
+        return;
+      }
+      if (["/", "?"].includes(event.key)) {
+        event.preventDefault();
+        setShortcutsDialogIsOpen(true);
+      }
+    };
+    document.addEventListener("keydown", handleOnKeyDown);
+    return () => document.removeEventListener("keydown", handleOnKeyDown);
   }, []);
 
   return (
@@ -240,6 +260,10 @@ const Reader = ({ epubObject, setOpenEpubReader }) => {
           <SearchIterator
             setProgressWithoutAddingHistory={setProgressWithoutAddingHistory}
             setForceFocus={setForceFocus}
+          />
+          <ShortcutsDialog
+            open={shortcutsDialogIsOpen}
+            onClose={() => setShortcutsDialogIsOpen(false)}
           />
         </Box>
       )}
