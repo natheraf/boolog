@@ -1,5 +1,6 @@
 import {
   Avatar,
+  Badge,
   Box,
   Divider,
   List,
@@ -99,16 +100,33 @@ export const Users = () => {
         handleClose={handleCloseEditor}
         editObject={editObject}
       />
-      <Avatar
-        onClick={handleClick}
-        alt="user icon"
-        src={localStorage.getItem("profilePicture")}
-        aria-controls={openUsers ? "basic-menu" : undefined}
-        aria-haspopup="true"
-        aria-expanded={openUsers ? "true" : undefined}
+      <Tooltip
+        title={userInfoContext.isLoggedIn() ? "Logged in" : "Logged out"}
       >
-        {localStorage.getItem("userName")?.[0].toUpperCase()}
-      </Avatar>
+        <Badge
+          overlap="circular"
+          anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
+          variant="dot"
+          sx={{
+            "& .MuiBadge-dot": {
+              backgroundColor: userInfoContext.isLoggedIn()
+                ? "success.main"
+                : "grey.500",
+            },
+          }}
+        >
+          <Avatar
+            onClick={handleClick}
+            alt="user icon"
+            src={localStorage.getItem("profilePicture")}
+            aria-controls={openUsers ? "basic-menu" : undefined}
+            aria-haspopup="true"
+            aria-expanded={openUsers ? "true" : undefined}
+          >
+            {localStorage.getItem("userName")?.[0].toUpperCase()}
+          </Avatar>
+        </Badge>
+      </Tooltip>
       <Menu anchorEl={anchorEl} open={openUsers} onClose={handleClose}>
         <Stack
           spacing={1}
