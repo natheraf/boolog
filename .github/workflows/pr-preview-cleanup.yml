@@ -1,11 +1,82 @@
 name: PR Preview Cleanup
 
 on:
+  pull_request:
+    types: [closed]
   workflow_dispatch:
+    inputs:
+      pr_number:
+        description: "PR number to tear down (optional)"
+        required: false
+      sweep:
+        description: "Tear down every per-PR preview whose PR is no longer open"
+        type: boolean
+        default: false
+
+concurrency:
+  group: pr-preview-${{ github.event.pull_request.number || github.event.inputs.pr_number || 'sweep' }}
+  cancel-in-progress: false
 
 jobs:
   cleanup:
     runs-on: self-hosted
+    permissions:
+      pull-requests: write
+      contents: read
     steps:
-      - run: |
-          docker compose -p boolog-preview down
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'pull_request' && github.event.repository.default_branch || github.sha }}
+
+      - name: List open PRs
+        if: ${{ github.event.inputs.sweep == 'true' }}
+        id: openprs
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const prs = await github.paginate(github.rest.pulls.list, {
+              ...context.repo,
+              state: 'open',
+              per_page: 100,
+            });
+            core.setOutput('numbers', prs.map((pr) => pr.number).join(' '));
+
+      - name: Tear down
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number || github.event.inputs.pr_number }}
+          SWEEP: ${{ github.event.inputs.sweep }}
+          OPEN_PRS: ${{ steps.openprs.outputs.numbers }}
+        run: |
+          set -euo pipefail
+          teardown() {
+            docker compose -p "boolog-preview-pr$1" down -v --remove-orphans ||
+              echo "::warning::teardown of boolog-preview-pr$1 reported an error (or found no project); continuing"
+            docker image prune -f
+          }
+          if [ -n "${PR_NUMBER:-}" ]; then
+            teardown "$PR_NUMBER"
+          fi
+          if [ "${SWEEP:-}" = "true" ]; then
+            # -a: include stopped/crashed per-PR projects so their volumes do not leak
+            projects=$(docker ps -a --format '{{.Label "com.docker.compose.project"}}' |
+              grep -oE '^boolog-preview-pr[0-9]+$' | sort -u || true)
+            for project in $projects; do
+              N=${project##*pr}
+              case " ${OPEN_PRS:-} " in
+                *" $N "*) ;;
+                *) teardown "$N" ;;
+              esac
+            done
+          fi
+          ./preview/router-sync.sh
+
+      - name: Comment teardown
+        if: github.event_name == 'pull_request'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            await github.rest.issues.createComment({
+              ...context.repo,
+              issue_number: ${{ github.event.pull_request.number }},
+              body: 'Preview torn down: the per-PR preview for this PR has been removed (project boolog-preview-pr${{ github.event.pull_request.number }} down, volumes deleted, router re-synced).'
+            });
