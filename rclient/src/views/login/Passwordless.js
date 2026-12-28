@@ -27,7 +27,7 @@ export const Passwordless = () => {
           userInfoContext.refreshAndIsLoggedIn();
         })
         .catch((error) => addAlert(error.toString(), "error"))
-        .finally(() => (window.location.href = "/"));
+        .finally(() => (window.location.href = process.env.PUBLIC_URL || "/"));
     } else if (purpose === "signup") {
       handleSimpleRequest(
         "post",

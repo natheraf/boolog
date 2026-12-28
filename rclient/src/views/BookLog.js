@@ -106,7 +106,9 @@ export const BookLog = () => {
             type: res.data.type,
           }
         );
-        addBookFromEpub(file).then(() => (window.location.href = "/books"));
+        addBookFromEpub(file).then(
+          () => (window.location.href = `${process.env.PUBLIC_URL || ""}/books`)
+        );
       })
       .catch((error) =>
         error instanceof Error
