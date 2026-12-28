@@ -31,7 +31,7 @@ export const ChapterNavigator = ({
   const arrayForPreviousChapterNavigator =
     spineIndex === null || spineIndex === spine.length - 1
       ? []
-      : [...new Array(spine[spineIndex].backCount).keys()];
+      : [...new Array(spine[spineIndex].backCount ?? 0).keys()];
 
   const highlightBorderSafety = 25;
   const pageWidth = Math.min(
@@ -53,7 +53,7 @@ export const ChapterNavigator = ({
   const arrayForNextChapterNavigator =
     spineIndex === null || spineIndex === spine.length - 1
       ? []
-      : [...new Array(spine[spineIndex].frontCount).keys()];
+      : [...new Array(spine[spineIndex].frontCount ?? 0).keys()];
 
   const getChapterPartSizeInNav = (index, part) => {
     if (part === "previous") {
@@ -66,7 +66,7 @@ export const ChapterNavigator = ({
       1,
       Math.ceil(
         ((spine[index]?.wordCount ?? 1) /
-          (chapterMeta[spine[index].chapterMetaIndex]?.wordCount ?? 1)) *
+          (chapterMeta[spine[index]?.chapterMetaIndex]?.wordCount ?? 1)) *
           100
       )
     );
