@@ -6,7 +6,8 @@ const { generateRandomCode } = require("./utils.js");
 
 const emailAuthenticationCheck = (req) =>
   new Promise((resolve, reject) => {
-    const link = `${req.header("Origin")}/login/passwordless`;
+    // COOKIE_PATH is the app's path prefix (/N/ in per-PR previews, / elsewhere)
+    const link = `${req.header("Origin")}${process.env.COOKIE_PATH || "/"}login/passwordless`;
     const code = generateRandomCode(64);
     const codeId = generateRandomCode(64);
     const transporter = nodemailer.createTransport({

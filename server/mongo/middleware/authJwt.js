@@ -4,8 +4,9 @@ const { ROLES } = require("../database.js");
 const { getUser } = require("../controller/auth.controller.js");
 
 const COOKIE_OPTIONS = {
-  secure: true,
+  secure: process.env.COOKIE_SECURE !== "false",
   sameSite: "Strict",
+  path: process.env.COOKIE_PATH || "/",
 };
 
 const clearSessionCookies = (res, localUserId) => {
