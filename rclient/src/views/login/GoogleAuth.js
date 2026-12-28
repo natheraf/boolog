@@ -33,7 +33,7 @@ export const GoogleAuth = () => {
         addAlert(error.toString(), "error");
         navigate("/login");
       })
-      .finally(() => (window.location.href = "/"));
+      .finally(() => (window.location.href = process.env.PUBLIC_URL || "/"));
 
   const handleGoogleSignInWithDriveClick = () => {
     getGoogleSignInWithDriveURL().then((signInURL) =>
