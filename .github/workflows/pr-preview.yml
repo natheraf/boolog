@@ -20,7 +20,7 @@ concurrency:
     ${{
       (
         (github.event_name == 'issue_comment' && github.event.comment.body == '/deploy root') ||
-        (github.event_name == 'workflow_dispatch' && github.event.inputs.root == 'true')
+        (github.event_name == 'workflow_dispatch' && format('{0}', github.event.inputs.root) == 'true')
       ) && 'pr-preview-root' ||
       format('pr-preview-{0}', github.event.issue.number || github.event.inputs.pr_number)
     }}
@@ -63,8 +63,8 @@ jobs:
             }
             const isRoot =
               context.eventName === 'workflow_dispatch'
-                ? context.payload.inputs?.root === 'true'
-                : context.payload.comment?.body?.trim() === '/deploy root';
+                ? String(context.payload.inputs?.root ?? '').toLowerCase() === 'true'
+                : context.payload.comment?.body === '/deploy root';
             core.setOutput('number', String(number));
             core.setOutput('sha', data.head.sha);
             core.setOutput('root', isRoot ? 'true' : 'false');
@@ -111,15 +111,29 @@ jobs:
           fi
 
           if [ "$ROOT_MODE" = "true" ]; then
-            if ! grep -q "SERVER_PORT" docker-compose.yml; then
-              echo "::error::docker-compose.yml in this PR does not parameterize SERVER_PORT; it predates the preview port setup. Rebase onto main and redeploy." >&2
+            if ! grep -q "SERVER_PORT" docker-compose.yml || ! grep -qE '\$\{PORT' docker-compose.yml; then
+              echo "::error::docker-compose.yml in this PR does not parameterize PORT/SERVER_PORT; it predates the preview port setup. Rebase onto main and redeploy." >&2
               exit 1
             fi
-            occupant=$(docker ps --filter publish=8200 --format '{{.Label "com.docker.compose.project"}}')
-            if [ -n "$occupant" ] && [ "$occupant" != "boolog-preview-root" ]; then
-              echo "port 8200 is held by compose project '$occupant', expected boolog-preview-root" >&2
-              exit 1
-            fi
+            # Root deploys and root teardowns must not interleave: publish an
+            # in-progress marker under the router's lock — the same lock teardowns
+            # hold — so a concurrent sweep leaves the root preview alone. The EXIT
+            # trap removes it on success and on every failure path.
+            LOCK_DIR="$HOME/actions-runner/boolog-previews"
+            MARKER="$P/root-deploy-in-progress"
+            mkdir -p "$LOCK_DIR"
+            {
+              flock 9
+              echo "$N" > "$MARKER"
+            } 9>"$LOCK_DIR/.sync.lock"
+            trap '{ flock 9; rm -f "$MARKER"; } 9>"$LOCK_DIR/.sync.lock" 2>/dev/null || true' EXIT
+            for c in $(docker ps --filter publish=8200 --format '{{.Names}}'); do
+              proj=$(docker inspect --format '{{index .Config.Labels "com.docker.compose.project"}}' "$c")
+              if [ "$proj" != "boolog-preview-root" ]; then
+                echo "port 8200 is held by container '$c' from compose project '$proj', expected boolog-preview-root" >&2
+                exit 1
+              fi
+            done
             # :8104 must be free for the root server: hand off from the legacy preview
             # server, or from a previous root deploy being overwritten
             stopped=""
@@ -135,7 +149,11 @@ jobs:
             done
             if [ -n "$stopped" ]; then
               echo "stopping legacy preview containers on :8104:$stopped"
-              printf '%s\n' "$stopped" | xargs docker stop > /dev/null
+              printf '%s\n' "$stopped" | xargs docker stop > /dev/null || {
+                printf '%s\n' "$stopped" | xargs docker start > /dev/null || true
+                echo "::error::docker stop failed for containers on :8104; restarted them and aborting before any compose change" >&2
+                exit 1
+              }
             fi
             {
               echo "PORT=8200"

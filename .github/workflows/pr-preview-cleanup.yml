@@ -69,10 +69,24 @@ jobs:
             rm -f "$P/root-source-pr"
           }
           # the router lock serializes root teardown against in-flight router syncs
+          # and against in-flight root deploys: a deploy publishes its marker under
+          # this same lock, so a fresh marker means leave the root preview alone
           root_teardown_locked() {
             mkdir -p "$LOCK_DIR"
             exec 9>"$LOCK_DIR/.sync.lock"
             flock 9
+            local marker="$P/root-deploy-in-progress"
+            if [ -f "$marker" ]; then
+              # 2700s = deploy job timeout (30m) + grace; older markers are orphans of killed steps
+              local age=$(( $(date +%s) - $(stat -c %Y "$marker") ))
+              if [ "$age" -lt 2700 ]; then
+                echo "::warning::root deploy in progress (marker ${age}s old); leaving the root preview in place — re-run this teardown after the deploy finishes"
+                exec 9>&-
+                return 0
+              fi
+              echo "root-deploy marker is ${age}s old; treating it as stale and removing it"
+              rm -f "$marker"
+            fi
             teardown_root
             exec 9>&-
             torn_root=true
