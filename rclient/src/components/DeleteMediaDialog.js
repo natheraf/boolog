@@ -13,8 +13,6 @@ export const DeleteMediaDialog = ({
   setOpenDeleteAlert,
   actionArea,
   mediaObject,
-  syncMediaObject,
-  dataObject,
 }) => {
   return (
     <Dialog
@@ -45,9 +43,7 @@ export const DeleteMediaDialog = ({
             actionArea.api
               .deleteBook(mediaObject, actionArea.mediaUniqueIdentifier)
               .then(() => {
-                syncMediaObject();
-                delete dataObject.status;
-                delete dataObject.fileId;
+                actionArea.onBookDeleted?.();
               });
           }}
           autoFocus
@@ -64,6 +60,4 @@ DeleteMediaDialog.propTypes = {
   actionArea: PropTypes.object.isRequired,
   openDeleteAlert: PropTypes.bool.isRequired,
   setOpenDeleteAlert: PropTypes.func.isRequired,
-  syncMediaObject: PropTypes.func.isRequired,
-  dataObject: PropTypes.object.isRequired,
 };
