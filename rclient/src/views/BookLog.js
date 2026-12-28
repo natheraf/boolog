@@ -42,6 +42,7 @@ import {
   handleSimpleRequest,
 } from "../api/Axios";
 import { EpubReaderV2 } from "../features/epub/components/EpubReaderV2";
+import { attachEndPage } from "../features/epub/endPage";
 
 export const BookLog = () => {
   const addAlert = React.useContext(AlertsContext).addAlert;
@@ -181,13 +182,15 @@ export const BookLog = () => {
             notes: {},
             memos: {},
           }).then((res) => {
-            data.epubObject = Object.assign(data.epubObject, res, {
-              formatting: globalFormatting.formatting,
-              displayOptions: {
-                ...defaultDisplayOptions,
-                ...globalDisplayOptions.displayOptions,
-              },
-            });
+            data.epubObject = attachEndPage(
+              Object.assign(data.epubObject, res, {
+                formatting: globalFormatting.formatting,
+                displayOptions: {
+                  ...defaultDisplayOptions,
+                  ...globalDisplayOptions.displayOptions,
+                },
+              })
+            );
             setOpenEpubReader(Boolean(data.epubObject));
             setEpub({ object: data.epubObject, entryId: id });
           });

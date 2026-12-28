@@ -76,17 +76,24 @@ export const PageView = ({
     }, EXIT_CONFIRM_RESET_MS);
   };
 
+  const handleAtBookEnd = () => {
+    if (exitArmedRef.current) {
+      disarmExit();
+      handleClose();
+    } else {
+      armExit();
+    }
+  };
+
   const handleNextPage = () => {
+    if (isLoading) {
+      return;
+    }
     const totalPages = getTotalPages();
-    const isLastPage = currentPage + 1 === totalPages;
+    const isLastPage = currentPage + 1 >= totalPages;
     if (isLastPage) {
       if (spineIndex === spine.length - 1) {
-        if (exitArmedRef.current) {
-          disarmExit();
-          handleClose();
-        } else {
-          armExit();
-        }
+        handleAtBookEnd();
         return;
       }
       setProgress(spineIndex + 1, 0);
@@ -98,6 +105,9 @@ export const PageView = ({
   };
 
   const handlePreviousPage = () => {
+    if (isLoading) {
+      return;
+    }
     disarmExit();
     const totalPages = getTotalPages();
     const isFirstPage = currentPage === 0;
@@ -155,13 +165,17 @@ export const PageView = ({
 
   const onLastPage = () => {
     const totalPages = getTotalPages();
-    const isLastPage = currentPage + 1 === totalPages;
+    const isLastPage = currentPage + 1 >= totalPages;
     return isLastPage;
   };
 
   const handlePartJumping = (forward) => {
     if (forward && onLastPage()) {
-      setProgress(spineIndex + 1, 0);
+      if (spineIndex === spine.length - 1) {
+        handleAtBookEnd();
+      } else {
+        setProgress(spineIndex + 1, 0);
+      }
     } else if (forward) {
       goToLastPage();
     } else if (currentPage === 0) {
@@ -173,6 +187,10 @@ export const PageView = ({
   };
 
   const handleKeyboardChapterJumping = (forward) => {
+    if (forward && spineIndex === spine.length - 1) {
+      handleAtBookEnd();
+      return;
+    }
     const currentPartBackCount = spine[spineIndex]?.backCount ?? 0;
     if (forward) {
       const nextChapterStart =

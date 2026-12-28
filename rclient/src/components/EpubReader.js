@@ -98,14 +98,14 @@ export const EpubReader = ({ open, setOpen, epubObject, entryId }) => {
     () =>
       spinePointer === null || spinePointer === spine.current.length - 1
         ? []
-        : [...Array(spine.current[spinePointer].backCount).keys()],
+        : [...Array(spine.current[spinePointer].backCount ?? 0).keys()],
     [spinePointer]
   );
   const arrayForNextChapterNavigator = React.useMemo(
     () =>
       spinePointer === null || spinePointer === spine.current.length - 1
         ? []
-        : [...Array(spine.current[spinePointer].frontCount).keys()],
+        : [...Array(spine.current[spinePointer].frontCount ?? 0).keys()],
     [spinePointer]
   );
   const spineNavigateHeight = leftOverNavHeight;
@@ -233,7 +233,7 @@ export const EpubReader = ({ open, setOpen, epubObject, entryId }) => {
         2,
         Math.ceil(
           ((spine.current[spineIndex]?.wordCount ?? 1) /
-            (chapterMeta.current[spine.current[spineIndex].chapterMetaIndex]
+            (chapterMeta.current[spine.current[spineIndex]?.chapterMetaIndex]
               ?.wordCount ?? 1)) *
             100
         )
