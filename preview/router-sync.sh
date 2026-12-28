@@ -157,19 +157,47 @@ router_state() {
   fi
 }
 
-ensure_router() {
-  case "$(router_state)" in
-    running) return 0 ;;
-    exists)
-      docker start "$ROUTER" > /dev/null
+# /preview/ is served by the router's own static root under every conf version
+# (an older conf falls through to location /), so it checks the router itself
+# rather than a backend preview client that may be down
+router_healthy() {
+  local i
+  for i in {1..10}; do
+    if curl -fsS -o /dev/null http://127.0.0.1:8103/preview/; then
       return 0
-      ;;
-  esac
+    fi
+    sleep 1
+  done
+  return 1
+}
 
+rollback_legacy() {
+  [ -n "$1" ] || return 0
+  printf '%s\n' "$1" | xargs -r docker start > /dev/null || true
+}
+
+ensure_router() {
+  local state
+  state="$(router_state)"
+
+  # A healthy running router is the only fast path. A crash-looping nginx (e.g.
+  # it lost the :8103 bind to the legacy client) shows as running between
+  # restarts, and a stopped container started without freeing the port dies the
+  # same way — either leaves an empty /run/nginx.pid that makes the reload below
+  # fail, so every unhealthy state is rebuilt from scratch. The container is
+  # stateless (conf and www are host mounts), so recreating it costs nothing.
+  if [ "$state" = "running" ] && router_healthy; then
+    return 0
+  fi
+  if [ "$state" != "missing" ]; then
+    docker rm -f "$ROUTER" > /dev/null 2>&1 || true
+  fi
+
+  # the legacy preview client binds :8103 directly and must yield the port
   local legacy=""
   legacy=$(docker ps --filter label=com.docker.compose.project=boolog-preview --format '{{.Names}}' | grep client || true)
   if [ -n "$legacy" ]; then
-    printf '%s\n' "$legacy" | xargs -r docker stop > /dev/null
+    printf '%s\n' "$legacy" | xargs -r docker stop > /dev/null || true
   fi
 
   local occupant="" listener=""
@@ -177,9 +205,7 @@ ensure_router() {
   listener=$(ss -tln | grep ':8103 ' || true)
   if [ -n "$occupant" ] || [ -n "$listener" ]; then
     echo "router-sync: port 8103 is still occupied (${listener:-no host listener}${occupant:+; docker: $occupant})" >&2
-    if [ -n "$legacy" ]; then
-      printf '%s\n' "$legacy" | xargs -r docker start > /dev/null || true
-    fi
+    rollback_legacy "$legacy"
     exit 1
   fi
 
@@ -188,21 +214,18 @@ ensure_router() {
     -v "$DIR/conf:/etc/nginx/conf.d:ro" \
     nginx:alpine > /dev/null
 
-  local i
-  for i in {1..10}; do
-    if curl -fsS -o /dev/null http://127.0.0.1:8103/; then
-      return 0
+  if ! router_healthy; then
+    docker logs --tail 50 "$ROUTER" || true
+    docker rm -f "$ROUTER" > /dev/null 2>&1 || true
+    # the new conf was already applied above; put the previous one back so the
+    # conf directory is not left describing a router that does not exist
+    if [ -f "$DIR/conf/previews.conf.bak" ]; then
+      cp "$DIR/conf/previews.conf.bak" "$DIR/conf/previews.conf"
     fi
-    sleep 1
-  done
-
-  docker logs --tail 50 "$ROUTER" || true
-  docker rm -f "$ROUTER" > /dev/null 2>&1 || true
-  if [ -n "$legacy" ]; then
-    printf '%s\n' "$legacy" | xargs -r docker start > /dev/null || true
+    rollback_legacy "$legacy"
+    echo "router-sync: router failed its health check on :8103" >&2
+    exit 1
   fi
-  echo "router-sync: router failed its health check on :8103" >&2
-  exit 1
 }
 
 generate_conf
