@@ -1,6 +1,6 @@
 import { formatMemoKey } from "../../features/epub/formattingUtils";
 import { handleSimpleRequest } from "../Axios";
-import { defaultFormatting } from "../Local";
+import { defaultDisplayOptions, defaultFormatting } from "../Local";
 import { dotNotationArrayToStandard, getLevelDotNotation } from "../utils";
 import { getUserDB, openDatabase } from "./common";
 import { appDataDBVersion, epubDataObjectStore } from "./config";
@@ -187,6 +187,15 @@ export const putCloudEpubData = async (object, localOnly) => {
         ...object.formatting.value,
       };
     }
+  }
+  if (object.key === "epubGlobalDisplayOptions") {
+    const oldDisplayOptions =
+      (await getEpubData("epubGlobalDisplayOptions"))?.displayOptions ?? null;
+    object.displayOptions = {
+      ...defaultDisplayOptions,
+      ...oldDisplayOptions,
+      ...object.displayOptions,
+    };
   }
   if (globalEpubDataKeys.has(object.key)) {
     return putEpubData(object, true, localOnly);
