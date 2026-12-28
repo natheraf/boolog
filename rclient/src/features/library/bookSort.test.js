@@ -1,4 +1,4 @@
-import { DEFAULT_BOOK_SORT, sortLibraryBooks } from "./librarySort";
+import { DEFAULT_BOOK_SORT, sortLibraryBooks } from "./bookSort";
 
 test("default sort puts the earliest added book first", () => {
   const books = [

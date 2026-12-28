@@ -47,7 +47,7 @@ import { LibrarySort } from "../features/library/LibrarySort";
 import {
   DEFAULT_BOOK_SORT,
   sortLibraryBooks,
-} from "../features/library/librarySort";
+} from "../features/library/bookSort";
 
 export const BookLog = () => {
   const addAlert = React.useContext(AlertsContext).addAlert;
