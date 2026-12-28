@@ -42,12 +42,16 @@ jobs:
             core.setOutput('numbers', prs.map((pr) => pr.number).join(' '));
 
       - name: Tear down
+        id: teardown
         env:
           PR_NUMBER: ${{ github.event.pull_request.number || github.event.inputs.pr_number }}
           SWEEP: ${{ github.event.inputs.sweep }}
           OPEN_PRS: ${{ steps.openprs.outputs.numbers }}
         run: |
           set -euo pipefail
+          P="$HOME/actions-runner/boolog-preview"
+          LOCK_DIR="$HOME/actions-runner/boolog-previews"
+          torn_root=false
           teardown() {
             docker compose -p "boolog-preview-pr$1" down -v --remove-orphans --rmi all ||
               echo "::warning::teardown of boolog-preview-pr$1 reported an error (or found no project); continuing"
@@ -55,8 +59,29 @@ jobs:
               xargs -r docker rmi || true
             docker image prune -f
           }
+          teardown_root() {
+            docker compose -p boolog-preview-root down -v --remove-orphans --rmi all ||
+              docker compose -p boolog-preview-root down -v --remove-orphans ||
+              echo "::warning::teardown of boolog-preview-root reported an error (or found no project); continuing"
+            docker images --format '{{.Repository}}:{{.Tag}}' | grep "^boolog-preview-root-" |
+              xargs -r docker rmi || true
+            docker image prune -f
+            rm -f "$P/root-source-pr"
+          }
+          # the router lock serializes root teardown against in-flight router syncs
+          root_teardown_locked() {
+            mkdir -p "$LOCK_DIR"
+            exec 9>"$LOCK_DIR/.sync.lock"
+            flock 9
+            teardown_root
+            exec 9>&-
+            torn_root=true
+          }
           if [ -n "${PR_NUMBER:-}" ]; then
             teardown "$PR_NUMBER"
+            if [ -f "$P/root-source-pr" ] && [ "$(cat "$P/root-source-pr")" = "$PR_NUMBER" ]; then
+              root_teardown_locked
+            fi
           fi
           if [ "${SWEEP:-}" = "true" ]; then
             projects=$(docker ps -a --format '{{.Label "com.docker.compose.project"}}' |
@@ -68,7 +93,17 @@ jobs:
                 *) teardown "$N" ;;
               esac
             done
+            if [ -f "$P/root-source-pr" ]; then
+              src=$(cat "$P/root-source-pr")
+              case " ${OPEN_PRS:-} " in
+                *" $src "*) ;;
+                *) root_teardown_locked ;;
+              esac
+            elif docker ps -a --format '{{.Label "com.docker.compose.project"}}' | grep -qx boolog-preview-root; then
+              echo "::warning::boolog-preview-root exists but has no recorded source PR; leaving it in place"
+            fi
           fi
+          echo "torn_root=$torn_root" >> "$GITHUB_OUTPUT"
           ./preview/router-sync.sh
 
       - name: Comment teardown
@@ -79,8 +114,11 @@ jobs:
         uses: actions/github-script@v7
         with:
           script: |
+            const num = '${{ github.event.pull_request.number || github.event.inputs.pr_number }}';
+            const tornRoot = '${{ steps.teardown.outputs.torn_root }}' === 'true';
             await github.rest.issues.createComment({
               ...context.repo,
-              issue_number: ${{ github.event.pull_request.number || github.event.inputs.pr_number }},
-              body: 'Preview torn down: the per-PR preview for this PR has been removed (project boolog-preview-pr${{ github.event.pull_request.number || github.event.inputs.pr_number }} down, volumes deleted, router re-synced).'
+              issue_number: Number(num),
+              body: `Preview torn down: the per-PR preview for this PR has been removed (project boolog-preview-pr${num} down, volumes deleted, router re-synced).` +
+                (tornRoot ? '\nRoot preview removed too: project boolog-preview-root down, volumes deleted.' : ''),
             });
