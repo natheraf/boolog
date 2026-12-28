@@ -1,0 +1,192 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+DIR="$HOME/actions-runner/boolog-previews"
+ROUTER=boolog-preview-router
+ORIGIN="${1:-}"
+
+mkdir -p "$DIR/www" "$DIR/conf"
+exec 9>"$DIR/.sync.lock"
+flock 9
+
+tmpdir=$(mktemp -d)
+trap 'rm -rf "$tmpdir"' EXIT
+
+previews=$(
+  docker ps --format '{{.Label "com.docker.compose.project"}}\t{{.Names}}\t{{.Ports}}' |
+    awk -F'\t' '$1 ~ /^boolog-preview-pr[0-9]+$/ && $2 ~ /client/ && $3 ~ /->80\/tcp/ { print $1 "\t" $3 }' |
+    while IFS=$'\t' read -r project ports; do
+      port=$(printf '%s' "$ports" | sed -nE 's/^[^,]*:([0-9]+)->80\/tcp.*/\1/p')
+      [ -n "$port" ] || continue
+      printf '%s %s\n' "${project#boolog-preview-pr}" "$port"
+    done | sort -k1,1n -u
+)
+
+# the trailing slash on proxy_pass strips the /N/ prefix before proxying to the PR's client
+emit_location() {
+  local n="$1" port="$2"
+  printf '%s\n' "
+    location = /${n} {
+        return 301 /${n}/;
+    }
+
+    location /${n}/ {
+        proxy_pass http://127.0.0.1:${port}/;
+        proxy_http_version 1.1;
+        proxy_set_header Host \$host;
+        proxy_set_header X-Real-IP \$remote_addr;
+        proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto \$http_x_forwarded_proto;
+        proxy_buffering off;
+    }"
+}
+
+generate_conf() {
+  {
+    printf '%s\n' 'server {
+    listen 8103;
+    server_name _;
+
+    client_max_body_size 1g;
+    proxy_connect_timeout 10s;
+    proxy_read_timeout 600s;
+    proxy_send_timeout 600s;
+
+    location / {
+        root /usr/share/nginx/html;
+        try_files /index.html =404;
+    }'
+    while read -r n port; do
+      [ -n "$n" ] || continue
+      emit_location "$n" "$port"
+    done <<< "$previews"
+    printf '%s\n' '}'
+  } > "$tmpdir/previews.conf"
+}
+
+generate_index() {
+  {
+    printf '%s\n' '<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Boolog PR previews</title>
+<style>
+  body {
+    font-family: system-ui, sans-serif;
+    line-height: 1.6;
+    margin: 3rem auto;
+    max-width: 40rem;
+    padding: 0 1rem;
+  }
+  a { color: #3b82c4; }
+</style>
+</head>
+<body>
+<h1>Boolog PR previews</h1>'
+    if [ -n "$previews" ]; then
+      printf '%s\n' '<ul>'
+      while read -r n _port; do
+        [ -n "$n" ] || continue
+        printf '%s\n' "<li><a href=\"/${n}/\">PR #${n}</a></li>"
+      done <<< "$previews"
+      printf '%s\n' '</ul>'
+    else
+      printf '%s\n' '<p>No active previews. Comment /deploy on a PR to build one.</p>'
+    fi
+    if [ -n "$ORIGIN" ]; then
+      printf '%s\n' "<p>Origin: ${ORIGIN}</p>"
+    fi
+    printf '%s\n' '</body>
+</html>'
+  } > "$tmpdir/index.html"
+}
+
+router_state() {
+  if docker ps --format '{{.Names}}' | grep -qx "$ROUTER"; then
+    echo running
+  elif docker ps -a --format '{{.Names}}' | grep -qx "$ROUTER"; then
+    echo exists
+  else
+    echo missing
+  fi
+}
+
+ensure_router() {
+  case "$(router_state)" in
+    running) return 0 ;;
+    exists)
+      docker start "$ROUTER" > /dev/null
+      return 0
+      ;;
+  esac
+
+  local legacy=""
+  legacy=$(docker ps --filter label=com.docker.compose.project=boolog-preview --format '{{.Names}}' | grep client || true)
+  if [ -n "$legacy" ]; then
+    printf '%s\n' "$legacy" | xargs -r docker stop > /dev/null
+  fi
+
+  local occupant="" listener=""
+  occupant=$(docker ps --filter publish=8103 --format '{{.Names}}' || true)
+  listener=$(ss -tln | grep ':8103 ' || true)
+  if [ -n "$occupant" ] || [ -n "$listener" ]; then
+    echo "router-sync: port 8103 is still occupied (${listener:-no host listener}${occupant:+; docker: $occupant})" >&2
+    if [ -n "$legacy" ]; then
+      printf '%s\n' "$legacy" | xargs -r docker start > /dev/null || true
+    fi
+    exit 1
+  fi
+
+  docker run -d --name "$ROUTER" --network host --restart unless-stopped \
+    -v "$DIR/www:/usr/share/nginx/html:ro" \
+    -v "$DIR/conf:/etc/nginx/conf.d:ro" \
+    nginx:alpine > /dev/null
+
+  local i
+  for i in {1..10}; do
+    if curl -fsS -o /dev/null http://127.0.0.1:8103/; then
+      return 0
+    fi
+    sleep 1
+  done
+
+  docker logs --tail 50 "$ROUTER" || true
+  docker rm -f "$ROUTER" > /dev/null 2>&1 || true
+  if [ -n "$legacy" ]; then
+    printf '%s\n' "$legacy" | xargs -r docker start > /dev/null || true
+  fi
+  echo "router-sync: router failed its health check on :8103" >&2
+  exit 1
+}
+
+generate_conf
+generate_index
+
+if ! docker pull -q nginx:alpine > /dev/null 2>&1 && ! docker image inspect nginx:alpine > /dev/null 2>&1; then
+  echo "router-sync: nginx:alpine is neither pullable nor cached" >&2
+  exit 1
+fi
+if ! docker run --rm -v "$tmpdir:/etc/nginx/conf.d:ro" nginx:alpine nginx -t; then
+  echo "router-sync: generated config failed validation, nothing applied" >&2
+  exit 1
+fi
+
+if [ -f "$DIR/conf/previews.conf" ]; then
+  cp "$DIR/conf/previews.conf" "$DIR/conf/previews.conf.bak"
+fi
+mv "$tmpdir/previews.conf" "$DIR/conf/previews.conf"
+mv "$tmpdir/index.html" "$DIR/www/index.html"
+
+ensure_router
+
+if ! docker exec "$ROUTER" nginx -t; then
+  if [ -f "$DIR/conf/previews.conf.bak" ]; then
+    cp "$DIR/conf/previews.conf.bak" "$DIR/conf/previews.conf"
+    docker exec "$ROUTER" nginx -s reload > /dev/null 2>&1 || true
+  fi
+  echo "router-sync: in-router nginx validation failed; restored previous config" >&2
+  exit 1
+fi
+docker exec "$ROUTER" nginx -s reload
