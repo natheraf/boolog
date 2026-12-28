@@ -87,6 +87,7 @@ const addBookHelper = (db, obj, localOnly) =>
     const objectStore = transaction.objectStore(shelvesObjectStore);
     obj.shelf = "books";
     obj._id = obj._id ?? getNewId();
+    obj._dateAdded = obj._dateAdded ?? Date.now();
     if (localOnly !== true) {
       obj._lastUpdated = Date.now();
     }

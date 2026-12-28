@@ -43,6 +43,11 @@ import {
 } from "../api/Axios";
 import { EpubReaderV2 } from "../features/epub/components/EpubReaderV2";
 import { attachEndPage } from "../features/epub/endPage";
+import { LibrarySort } from "../features/library/LibrarySort";
+import {
+  DEFAULT_BOOK_SORT,
+  sortLibraryBooks,
+} from "../features/library/librarySort";
 
 export const BookLog = () => {
   const addAlert = React.useContext(AlertsContext).addAlert;
@@ -68,6 +73,10 @@ export const BookLog = () => {
   );
   const [openEpubReader, setOpenEpubReader] = React.useState(false);
   const [epub, setEpub] = React.useState(null);
+  const [sort, setSort] = React.useState(() => {
+    const storedSort = localStorage.getItem("BookLogSortSettings");
+    return storedSort !== null ? JSON.parse(storedSort) : DEFAULT_BOOK_SORT;
+  });
   const [isLoading, setIsLoading] = React.useState(true);
   const [isImporting, setIsImporting] = React.useState(false);
   const [importingProgress, setImportingProgress] = React.useState({});
@@ -159,6 +168,11 @@ export const BookLog = () => {
 
   const handleDragOver = (event) => {
     event.preventDefault();
+  };
+
+  const handleSortChange = (newSort) => {
+    setSort(newSort);
+    localStorage.setItem("BookLogSortSettings", JSON.stringify(newSort));
   };
 
   const handleOpenEpub = (id, fileId) =>
@@ -272,6 +286,14 @@ export const BookLog = () => {
     document.body.scrollTop = document.documentElement.scrollTop = 0;
   }, []);
 
+  const sortedLibrary = React.useMemo(() => {
+    const res = {};
+    for (const [status, shelf] of Object.entries(library)) {
+      res[status] = { ...shelf, items: sortLibraryBooks(shelf.items, sort) };
+    }
+    return res;
+  }, [library, sort]);
+
   if (isLoading) {
     return (
       <Fade in={true} timeout={1000}>
@@ -382,6 +404,7 @@ export const BookLog = () => {
               </Typography>
             </Fade>
           ) : null}
+          <LibrarySort sort={sort} setSort={handleSortChange} />
           {statuses.map((obj, index) => (
             <Slide
               key={obj.status}
@@ -413,7 +436,7 @@ export const BookLog = () => {
                 <AccordionDetails>
                   <Paper elevation={0} sx={{ p: 2 }}>
                     <Tiles
-                      objectArray={library[obj.status]}
+                      objectArray={sortedLibrary[obj.status]}
                       keysData={keysData}
                       actionArea={actionArea}
                     />
