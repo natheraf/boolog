@@ -8,9 +8,22 @@ on:
       pr_number:
         description: "PR number to preview-deploy"
         required: true
+      root:
+        description: "Deploy as the root preview (overwrites the previous root preview)"
+        type: boolean
+        default: false
 
+# root deploys all contend for the single root slot (:8103 / and :8104), so they
+# serialize with each other rather than per-PR
 concurrency:
-  group: pr-preview-${{ github.event.issue.number || github.event.inputs.pr_number }}
+  group: >-
+    ${{
+      (
+        (github.event_name == 'issue_comment' && github.event.comment.body == '/deploy root') ||
+        (github.event_name == 'workflow_dispatch' && github.event.inputs.root == 'true')
+      ) && 'pr-preview-root' ||
+      format('pr-preview-{0}', github.event.issue.number || github.event.inputs.pr_number)
+    }}
   cancel-in-progress: false
 
 jobs:
@@ -19,7 +32,7 @@ jobs:
       github.event_name == 'workflow_dispatch' ||
       (
         github.event.issue.pull_request &&
-        github.event.comment.body == '/deploy' &&
+        (github.event.comment.body == '/deploy' || github.event.comment.body == '/deploy root') &&
         (
           github.event.comment.author_association == 'OWNER' ||
           github.event.comment.user.login == 'natheraf-LLM'
@@ -48,8 +61,13 @@ jobs:
             if (data.state !== 'open') {
               throw new Error(`PR #${number} is ${data.state}; previews only exist for open PRs`);
             }
+            const isRoot =
+              context.eventName === 'workflow_dispatch'
+                ? context.payload.inputs?.root === 'true'
+                : context.payload.comment?.body?.trim() === '/deploy root';
             core.setOutput('number', String(number));
             core.setOutput('sha', data.head.sha);
+            core.setOutput('root', isRoot ? 'true' : 'false');
 
       - uses: actions/checkout@v4
         with:
@@ -59,43 +77,20 @@ jobs:
         id: deploy
         env:
           PR_NUMBER: ${{ steps.pr.outputs.number }}
+          ROOT_MODE: ${{ steps.pr.outputs.root }}
           PREVIEW_ORIGIN: https://previewboolog.ericma.net
           LAN_IP: 192.168.1.202
         run: |
           set -euo pipefail
           N="$PR_NUMBER"
-          if [ "$N" -lt 1 ] || [ "$N" -gt 99 ]; then
-            echo "PR #${N} is outside the preview port range (1-99)" >&2
-            exit 1
-          fi
-          CPORT=$((8200 + N))
-          SPORT=$((8300 + N))
-          if ! grep -q "PUBLIC_URL" docker-compose.yml; then
-            echo "::error::docker-compose.yml in this PR lacks the PUBLIC_URL build arg; it predates the per-PR preview router, so its root-rooted bundle cannot work under /$N/. Merge the preview change, rebase onto main, and redeploy." >&2
-            exit 1
-          fi
-          for port in "$CPORT" "$SPORT"; do
-            holder=$(docker ps --filter "publish=$port" --format '{{.Label "com.docker.compose.project"}}')
-            if [ -n "$holder" ] && [ "$holder" != "boolog-preview-pr$N" ]; then
-              echo "port $port is held by compose project '${holder}', expected boolog-preview-pr$N" >&2
-              exit 1
-            fi
-          done
-          P=$HOME/actions-runner/boolog-preview
+          P="$HOME/actions-runner/boolog-preview"
           cp "$P/client.env" rclient/.env
           cp "$P/server.env" server/.env
           mkdir -p server/git_ignore
           cp "$P/Great_Gatsby.epub" server/git_ignore/
-          {
-            echo "PORT=$CPORT"
-            echo "SERVER_PORT=$SPORT"
-            echo "COOKIE_PATH=/$N/"
-            echo "COOKIE_SECURE=false"
-            echo "PUBLIC_URL=/$N"
-            echo "PREVIEW_URL=$PREVIEW_ORIGIN"
-          } > preview.env
-          docker compose --env-file preview.env -p "boolog-preview-pr$N" up -d --build --remove-orphans
-          docker image prune -f
+
+          # Resolve the router-sync script before changing any runner state: root
+          # deploys must not stop the legacy server unless the sync is root-aware.
           # PRs branched before the router existed lack the script; fall back to main's copy
           SYNC=./preview/router-sync.sh
           if [ ! -f "$SYNC" ]; then
@@ -103,18 +98,105 @@ jobs:
                git show origin/main:preview/router-sync.sh > "$RUNNER_TEMP/router-sync.sh" 2> /dev/null; then
               SYNC="$RUNNER_TEMP/router-sync.sh"
             else
-              echo "::warning::preview/router-sync.sh is missing from this PR and main; deployed without a router update (rebase onto main to fix)"
               SYNC=
             fi
           fi
-          if [ -n "$SYNC" ]; then
+          if [ "$ROOT_MODE" = "true" ]; then
+            if [ -z "$SYNC" ] || ! grep -q "boolog-preview-root" "$SYNC"; then
+              echo "::error::root deploys need the root-aware preview/router-sync.sh, which this PR and main lack. Merge the root-preview change, rebase onto main, and redeploy." >&2
+              exit 1
+            fi
+          elif [ -z "$SYNC" ]; then
+            echo "::warning::preview/router-sync.sh is missing from this PR and main; deployed without a router update (rebase onto main to fix)"
+          fi
+
+          if [ "$ROOT_MODE" = "true" ]; then
+            if ! grep -q "SERVER_PORT" docker-compose.yml; then
+              echo "::error::docker-compose.yml in this PR does not parameterize SERVER_PORT; it predates the preview port setup. Rebase onto main and redeploy." >&2
+              exit 1
+            fi
+            occupant=$(docker ps --filter publish=8200 --format '{{.Label "com.docker.compose.project"}}')
+            if [ -n "$occupant" ] && [ "$occupant" != "boolog-preview-root" ]; then
+              echo "port 8200 is held by compose project '$occupant', expected boolog-preview-root" >&2
+              exit 1
+            fi
+            # :8104 must be free for the root server: hand off from the legacy preview
+            # server, or from a previous root deploy being overwritten
+            stopped=""
+            for c in $(docker ps --filter publish=8104 --format '{{.Names}}'); do
+              proj=$(docker inspect --format '{{index .Config.Labels "com.docker.compose.project"}}' "$c")
+              case "$proj" in
+                boolog-preview | boolog-preview-root) stopped="$stopped $c" ;;
+                *)
+                  echo "port 8104 is held by container '$c' from compose project '$proj', expected boolog-preview or boolog-preview-root" >&2
+                  exit 1
+                  ;;
+              esac
+            done
+            if [ -n "$stopped" ]; then
+              echo "stopping legacy preview containers on :8104:$stopped"
+              printf '%s\n' "$stopped" | xargs docker stop > /dev/null
+            fi
+            {
+              echo "PORT=8200"
+              echo "SERVER_PORT=8104"
+              echo "COOKIE_PATH=/"
+              echo "COOKIE_SECURE=false"
+              echo "PREVIEW_URL=$PREVIEW_ORIGIN"
+            } > preview.env
+            if ! docker compose --env-file preview.env -p boolog-preview-root up -d --build --remove-orphans; then
+              # leave the runner as we found it: the stopped containers own :8104 again
+              if [ -n "$stopped" ]; then
+                printf '%s\n' "$stopped" | xargs docker start > /dev/null || true
+              fi
+              echo "::error::compose up failed for boolog-preview-root" >&2
+              exit 1
+            fi
+            echo "$N" > "$P/root-source-pr"
+            docker image prune -f
+            {
+              echo "url=$PREVIEW_ORIGIN/"
+              echo "lan_url=http://$LAN_IP:8103/"
+              echo "sport=8104"
+            } >> "$GITHUB_OUTPUT"
+          else
+            if [ "$N" -lt 1 ] || [ "$N" -gt 99 ]; then
+              echo "PR #${N} is outside the preview port range (1-99)" >&2
+              exit 1
+            fi
+            CPORT=$((8200 + N))
+            SPORT=$((8300 + N))
+            if ! grep -q "PUBLIC_URL" docker-compose.yml; then
+              echo "::error::docker-compose.yml in this PR lacks the PUBLIC_URL build arg; it predates the per-PR preview router, so its root-rooted bundle cannot work under /$N/. Merge the preview change, rebase onto main, and redeploy." >&2
+              exit 1
+            fi
+            for port in "$CPORT" "$SPORT"; do
+              holder=$(docker ps --filter "publish=$port" --format '{{.Label "com.docker.compose.project"}}')
+              if [ -n "$holder" ] && [ "$holder" != "boolog-preview-pr$N" ]; then
+                echo "port $port is held by compose project '${holder}', expected boolog-preview-pr$N" >&2
+                exit 1
+              fi
+            done
+            {
+              echo "PORT=$CPORT"
+              echo "SERVER_PORT=$SPORT"
+              echo "COOKIE_PATH=/$N/"
+              echo "COOKIE_SECURE=false"
+              echo "PUBLIC_URL=/$N"
+              echo "PREVIEW_URL=$PREVIEW_ORIGIN"
+            } > preview.env
+            docker compose --env-file preview.env -p "boolog-preview-pr$N" up -d --build --remove-orphans
+            docker image prune -f
+            {
+              echo "url=$PREVIEW_ORIGIN/$N/"
+              echo "lan_url=http://$LAN_IP:8103/$N/"
+              echo "sport=$SPORT"
+            } >> "$GITHUB_OUTPUT"
+          fi
+
+          if [ -n "${SYNC:-}" ]; then
             bash "$SYNC" "$PREVIEW_ORIGIN"
           fi
-          {
-            echo "url=$PREVIEW_ORIGIN/$N/"
-            echo "lan_url=http://$LAN_IP:8103/$N/"
-            echo "sport=$SPORT"
-          } >> "$GITHUB_OUTPUT"
 
       - name: Healthcheck server
         run: |
@@ -137,8 +219,12 @@ jobs:
             const url = '${{ steps.deploy.outputs.url }}';
             const lanUrl = '${{ steps.deploy.outputs.lan_url }}';
             const sha = '${{ steps.pr.outputs.sha }}';
+            const isRoot = '${{ steps.pr.outputs.root }}' === 'true';
+            const modeNote = isRoot
+              ? '\nRoot preview: this overwrites the previous root deployment; the sweep workflow removes it when this PR closes.'
+              : '';
             await github.rest.issues.createComment({
               ...context.repo,
               issue_number: Number('${{ steps.pr.outputs.number }}'),
-              body: `Preview deployed: ${url} (${sha})\nLAN: ${lanUrl}`,
+              body: `Preview deployed: ${url} (${sha})\nLAN: ${lanUrl}${modeNote}`,
             });
