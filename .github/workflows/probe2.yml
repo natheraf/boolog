@@ -1,0 +1,26 @@
+name: Preview Probe 2
+on:
+  push:
+    branches: [tmp/preview-probe2]
+jobs:
+  probe:
+    runs-on: self-hosted
+    steps:
+      - run: |
+          set -x
+          docker compose version
+          docker compose down --help 2>&1 | grep -iE "rmi|images" || echo "NO_RMI_FLAG"
+          echo "--- client.env var names only ---"
+          grep -oE "^[A-Za-z_]+" "$HOME/actions-runner/boolog-preview/client.env" | sort || echo "no client.env"
+          echo "--- REACT_APP count ---"
+          grep -c "REACT_APP" "$HOME/actions-runner/boolog-preview/client.env" || true
+          echo "--- pr images ---"
+          docker images --format '{{.Repository}}:{{.Tag}}' | grep -E "^boolog-preview-pr" | sort -u | head -10
+          echo "--- pr80 client image labels ---"
+          docker image inspect boolog-preview-pr80-client --format 'project={{index .Config.Labels "com.docker.compose.project"}} service={{index .Config.Labels "com.docker.compose.service"}}' 2>&1 || echo "no pr80 client image"
+          echo "--- pr80 server env ( COOKIE wiring) ---"
+          docker exec boolog-preview-pr80-server printenv COOKIE_PATH COOKIE_SECURE 2>&1 || echo "no pr80 server container"
+          echo "--- pr80 client PUBLIC_URL ---"
+          docker exec boolog-preview-pr80-client printenv PUBLIC_URL 2>&1 || echo "no pr80 client container"
+          echo "--- pr projects running ---"
+          docker ps --format '{{.Names}}' | grep -E "pr[0-9]+" | head -10
