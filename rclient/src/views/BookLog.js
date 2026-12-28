@@ -2,6 +2,7 @@ import * as React from "react";
 import {
   addBookFromEpub,
   addUrlsToLocalBooks,
+  getBook,
   getAllBooks,
   indexedDBBooksInterface,
 } from "../api/IndexedDB/Books";
@@ -34,6 +35,7 @@ import { getFile } from "../api/IndexedDB/Files";
 import {
   getEpubDataWithDefault,
   getEpubDataWithDefaultInDotNotation,
+  getWholeEpubData,
 } from "../api/IndexedDB/epubData";
 import { getDefaultDisplayOptions, getDefaultFormatting } from "../api/Local";
 import { Loading } from "../features/loading/Loading";
@@ -43,6 +45,38 @@ import {
 } from "../api/Axios";
 import { EpubReaderV2 } from "../features/epub/components/EpubReaderV2";
 import { attachEndPage } from "../features/epub/endPage";
+import { computeReadingProgress } from "../features/epub/progress";
+
+const attachReadingProgress = (books) =>
+  Promise.all(
+    books.map(async (book) => {
+      if (book.fileId === undefined) {
+        return;
+      }
+      try {
+        const [epubData, fileData] = await Promise.all([
+          getWholeEpubData(book._id),
+          getFile(book.fileId),
+        ]);
+        if (
+          fileData?.epubObject === undefined ||
+          epubData.progress === undefined
+        ) {
+          return;
+        }
+        book.readingProgress = computeReadingProgress({
+          progress: epubData.progress,
+          spine: attachEndPage(fileData.epubObject).spine,
+          totalWords:
+            fileData.epubObject.metadata?.common?.words?.value ??
+            book.words ??
+            0,
+        });
+      } catch (error) {
+        console.log(error);
+      }
+    })
+  ).then(() => books);
 
 export const BookLog = () => {
   const addAlert = React.useContext(AlertsContext).addAlert;
@@ -90,6 +124,11 @@ export const BookLog = () => {
     {
       key: "number_of_pages",
       label: "Pages: ",
+      variant: "body2",
+    },
+    {
+      key: "words",
+      label: "Words: ",
       variant: "body2",
     },
   ];
@@ -246,7 +285,9 @@ export const BookLog = () => {
   React.useEffect(() => {
     getAllBooks()
       .then((res) =>
-        addUrlsToLocalBooks(res).then((res) => {
+        addUrlsToLocalBooks(res)
+          .then((res) => attachReadingProgress(res))
+          .then((res) => {
           const obj = {
             Reading: { items: [], total_items: 0 },
             Paused: { items: [], total_items: 0 },
@@ -271,6 +312,35 @@ export const BookLog = () => {
       });
     document.body.scrollTop = document.documentElement.scrollTop = 0;
   }, []);
+
+  React.useEffect(() => {
+    if (openEpubReader === true || epub === null) {
+      return;
+    }
+    getBook("_id", epub.entryId).then((book) => {
+      if (book === undefined) {
+        return;
+      }
+      attachReadingProgress([book]).then(() => {
+        setLibrary((prev) => {
+          if (prev[book.status] === undefined) {
+            return prev;
+          }
+          return {
+            ...prev,
+            [book.status]: {
+              ...prev[book.status],
+              items: prev[book.status].items.map((item) =>
+                item._id === book._id
+                  ? { ...item, readingProgress: book.readingProgress }
+                  : item
+              ),
+            },
+          };
+        });
+      });
+    });
+  }, [openEpubReader]);
 
   if (isLoading) {
     return (

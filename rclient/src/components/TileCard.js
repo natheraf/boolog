@@ -3,7 +3,14 @@ import PropTypes from "prop-types";
 import { useTheme } from "@emotion/react";
 import { Link } from "react-router-dom";
 
-import { Box, Grid, Paper, Stack, Typography } from "@mui/material";
+import {
+  Box,
+  Grid,
+  LinearProgress,
+  Paper,
+  Stack,
+  Typography,
+} from "@mui/material";
 
 import { MediaController } from "./MediaController";
 
@@ -13,6 +20,10 @@ import BookIcon from "@mui/icons-material/Book";
 export const TileCard = ({ data, keysData, actionArea }) => {
   const theme = useTheme();
   const [dataObject, setDataObject] = React.useState(data);
+
+  React.useEffect(() => {
+    setDataObject(data);
+  }, [data]);
 
   const printArray = (arr) => {
     return (
@@ -121,6 +132,30 @@ export const TileCard = ({ data, keysData, actionArea }) => {
               }`}</Typography>
             )
           )}
+          {dataObject.readingProgress ? (
+            <Stack spacing={0.5} sx={{ width: "100%" }}>
+              <LinearProgress
+                variant="determinate"
+                value={dataObject.readingProgress.percent}
+              />
+              <Typography
+                variant="caption"
+                color="textSecondary"
+                sx={{
+                  display: "block",
+                  whiteSpace: "nowrap",
+                  overflow: "hidden",
+                  textOverflow: "ellipsis",
+                }}
+              >
+                {`${dataObject.readingProgress.percent}% read${
+                  dataObject.readingProgress.chapterLabel
+                    ? ` · ${dataObject.readingProgress.chapterLabel}`
+                    : ""
+                }`}
+              </Typography>
+            </Stack>
+          ) : null}
         </Stack>
       </Grid>
       {actionArea ? (
