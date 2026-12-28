@@ -12,14 +12,24 @@ flock 9
 tmpdir=$(mktemp -d)
 trap 'rm -rf "$tmpdir"' EXIT
 
+ps_out=$(docker ps --format '{{.Label "com.docker.compose.project"}}\t{{.Names}}\t{{.Ports}}')
+
 previews=$(
-  docker ps --format '{{.Label "com.docker.compose.project"}}\t{{.Names}}\t{{.Ports}}' |
+  printf '%s\n' "$ps_out" |
     awk -F'\t' '$1 ~ /^boolog-preview-pr[0-9]+$/ && $2 ~ /client/ && $3 ~ /->80\/tcp/ { print $1 "\t" $3 }' |
     while IFS=$'\t' read -r project ports; do
       port=$(printf '%s' "$ports" | sed -nE 's/^[^,]*:([0-9]+)->80\/tcp.*/\1/p')
       [ -n "$port" ] || continue
       printf '%s %s\n' "${project#boolog-preview-pr}" "$port"
     done | sort -k1,1n -u
+)
+
+# the root preview (project boolog-preview-root) serves / when it exists
+root_port=$(
+  printf '%s\n' "$ps_out" |
+    awk -F'\t' '$1 == "boolog-preview-root" && $2 ~ /client/ && $3 ~ /->80\/tcp/ { print $3 }' |
+    head -1 |
+    sed -nE 's/^[^,]*:([0-9]+)->80\/tcp.*/\1/p'
 )
 
 # the trailing slash on proxy_pass strips the /N/ prefix before proxying to the PR's client
@@ -52,10 +62,44 @@ generate_conf() {
     proxy_read_timeout 600s;
     proxy_send_timeout 600s;
 
+    # root-level API: whatever serves the root/legacy preview on :8104
+    location /api {
+        proxy_pass http://127.0.0.1:8104;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $http_x_forwarded_proto;
+        proxy_buffering off;
+    }
+
+    location = /preview {
+        return 301 /preview/;
+    }
+
+    location /preview/ {
+        root /usr/share/nginx/html;
+        try_files /index.html =404;
+    }'
+    if [ -n "$root_port" ]; then
+      printf '%s\n' "
+    # root preview active: / serves it; the preview list lives at /preview/
+    location / {
+        proxy_pass http://127.0.0.1:${root_port}/;
+        proxy_http_version 1.1;
+        proxy_set_header Host \$host;
+        proxy_set_header X-Real-IP \$remote_addr;
+        proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto \$http_x_forwarded_proto;
+        proxy_buffering off;
+    }"
+    else
+      printf '%s\n' '
     location / {
         root /usr/share/nginx/html;
         try_files /index.html =404;
     }'
+    fi
     while read -r n port; do
       [ -n "$n" ] || continue
       emit_location "$n" "$port"
