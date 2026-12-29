@@ -446,21 +446,23 @@ export const BookLog = () => {
                       {obj.labelIcon}
                       <Typography variant="h5">{obj.label}</Typography>
                     </Stack>
-                    <Stack
-                      direction="row"
-                      spacing={1}
-                      alignItems="center"
-                      sx={{ ml: "auto" }}
-                      onClick={(event) => event.stopPropagation()}
-                    >
-                      <Typography>Sort by:</Typography>
-                      <LibrarySort
-                        sort={shelfSorts[obj.status]}
-                        setSort={(newSort) =>
-                          handleShelfSortChange(obj.status, newSort)
-                        }
-                      />
-                    </Stack>
+                    {expanded[obj.status] ? (
+                      <Stack
+                        direction="row"
+                        spacing={1}
+                        alignItems="center"
+                        sx={{ ml: "auto" }}
+                        onClick={(event) => event.stopPropagation()}
+                      >
+                        <Typography>Sort by:</Typography>
+                        <LibrarySort
+                          sort={shelfSorts[obj.status]}
+                          setSort={(newSort) =>
+                            handleShelfSortChange(obj.status, newSort)
+                          }
+                        />
+                      </Stack>
+                    ) : null}
                   </Stack>
                 </AccordionSummary>
                 <AccordionDetails>
