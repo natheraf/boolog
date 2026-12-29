@@ -63,6 +63,7 @@ export const addBookFromEpub = (file) =>
           publisher: metadata.publisher?.value
             ? [metadata.publisher?.value]
             : [],
+          publish_year: metadata.date?.value,
           words: metadata.common.words.value,
           status: "Reading",
           api_source: "Local",
@@ -87,6 +88,7 @@ const addBookHelper = (db, obj, localOnly) =>
     const objectStore = transaction.objectStore(shelvesObjectStore);
     obj.shelf = "books";
     obj._id = obj._id ?? getNewId();
+    obj._dateAdded = obj._dateAdded ?? Date.now();
     if (localOnly !== true) {
       obj._lastUpdated = Date.now();
     }

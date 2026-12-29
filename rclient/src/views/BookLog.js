@@ -43,6 +43,11 @@ import {
 } from "../api/Axios";
 import { EpubReaderV2 } from "../features/epub/components/EpubReaderV2";
 import { attachEndPage } from "../features/epub/endPage";
+import { LibrarySort } from "../features/library/LibrarySort";
+import {
+  defaultShelfSorts,
+  sortLibraryBooks,
+} from "../features/library/bookSort";
 import { goToAppPath } from "../utils/navigationUtils";
 
 export const BookLog = () => {
@@ -69,6 +74,12 @@ export const BookLog = () => {
   );
   const [openEpubReader, setOpenEpubReader] = React.useState(false);
   const [epub, setEpub] = React.useState(null);
+  const [shelfSorts, setShelfSorts] = React.useState(() => {
+    const storedShelfSorts = localStorage.getItem("BookLogShelfSortSettings");
+    return storedShelfSorts !== null
+      ? JSON.parse(storedShelfSorts)
+      : defaultShelfSorts(Object.keys(library));
+  });
   const [isLoading, setIsLoading] = React.useState(true);
   const [isImporting, setIsImporting] = React.useState(false);
   const [importingProgress, setImportingProgress] = React.useState({});
@@ -160,6 +171,15 @@ export const BookLog = () => {
 
   const handleDragOver = (event) => {
     event.preventDefault();
+  };
+
+  const handleShelfSortChange = (status, newSort) => {
+    const nextShelfSorts = { ...shelfSorts, [status]: newSort };
+    setShelfSorts(nextShelfSorts);
+    localStorage.setItem(
+      "BookLogShelfSortSettings",
+      JSON.stringify(nextShelfSorts)
+    );
   };
 
   const handleOpenEpub = (id, fileId) =>
@@ -276,6 +296,17 @@ export const BookLog = () => {
     loadLibrary();
     document.body.scrollTop = document.documentElement.scrollTop = 0;
   }, []);
+
+  const sortedLibrary = React.useMemo(() => {
+    const res = {};
+    for (const [status, shelf] of Object.entries(library)) {
+      res[status] = {
+        ...shelf,
+        items: sortLibraryBooks(shelf.items, shelfSorts[status]),
+      };
+    }
+    return res;
+  }, [library, shelfSorts]);
 
   if (isLoading) {
     return (
@@ -399,10 +430,10 @@ export const BookLog = () => {
                 slotProps={{
                   transition: { timeout: 400 * theme.transitions.reduceMotion },
                 }}
-                onChange={() => {
+                onChange={(_event, isExpanded) => {
                   setExpanded((prev) => ({
                     ...prev,
-                    [obj.status]: !prev[obj.status],
+                    [obj.status]: isExpanded,
                   }));
                 }}
               >
@@ -410,15 +441,38 @@ export const BookLog = () => {
                   aria-controls={obj.label}
                   expandIcon={<ExpandMoreIcon />}
                 >
-                  <Stack direction="row" spacing={2} alignItems={"center"}>
-                    {obj.labelIcon}
-                    <Typography variant="h5">{obj.label}</Typography>
+                  <Stack
+                    direction="row"
+                    alignItems={"center"}
+                    sx={{ width: "100%" }}
+                  >
+                    <Stack direction="row" spacing={2} alignItems={"center"}>
+                      {obj.labelIcon}
+                      <Typography variant="h5">{obj.label}</Typography>
+                    </Stack>
+                    {expanded[obj.status] ? (
+                      <Stack
+                        direction="row"
+                        spacing={1}
+                        alignItems="center"
+                        sx={{ ml: "auto" }}
+                        onClick={(event) => event.stopPropagation()}
+                      >
+                        <Typography>Sort by:</Typography>
+                        <LibrarySort
+                          sort={shelfSorts[obj.status]}
+                          setSort={(newSort) =>
+                            handleShelfSortChange(obj.status, newSort)
+                          }
+                        />
+                      </Stack>
+                    ) : null}
                   </Stack>
                 </AccordionSummary>
                 <AccordionDetails>
                   <Paper elevation={0} sx={{ p: 2 }}>
                     <Tiles
-                      objectArray={library[obj.status]}
+                      objectArray={sortedLibrary[obj.status]}
                       keysData={keysData}
                       actionArea={actionArea}
                     />
