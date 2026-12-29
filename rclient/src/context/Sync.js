@@ -9,15 +9,7 @@ import {
 } from "../api/IndexedDB/Books";
 import { getCurrentUser } from "../api/IndexedDB/State";
 import { updateLastSynced } from "../api/IndexedDB/Users";
-import {
-  deleteAllEpubDataOfKey,
-  getAllEpubDataWithLastUpdated,
-  getWholeEpubData,
-  localizeCloudEpubData,
-  putCloudEpubData,
-  syncMultipleToCloud as syncMultipleEpubDataToCloud,
-} from "../api/IndexedDB/epubData";
-import { arrayToMap } from "../api/utils";
+import { syncEpubDataWithCloud } from "../api/IndexedDB/epubData";
 import { getAllFiles, trimFiles } from "../api/IndexedDB/Files";
 import {
   getOne as getOneFromDrive,
@@ -54,54 +46,7 @@ export const Sync = ({ children }) => {
           new Promise((resolve, _reject) => (resolves[index] = resolve))
       );
 
-      handleSimpleRequest("GET", {}, "generic/get/all", {
-        database: "userAppData",
-        collection: "epubData",
-      })
-        .then(async (epubData) => {
-          const lastCloudWritten = epubData.data.lastWritten;
-          const remoteEpubData = arrayToMap(
-            epubData.data.epubData.map(localizeCloudEpubData),
-            "key"
-          );
-          const lastUpdatedTimestamps = await getAllEpubDataWithLastUpdated();
-          const entriesNeedCloudUpdate = [];
-          for (const localEntry of lastUpdatedTimestamps) {
-            const key = localEntry.entryId ?? localEntry.key;
-            const localLastUpdate = localEntry._lastUpdated;
-            if (
-              remoteEpubData.has(key) === false &&
-              lastCloudWritten >= localLastUpdate
-            ) {
-              await deleteAllEpubDataOfKey(localEntry, true);
-            } else if (
-              remoteEpubData.has(key) === false ||
-              remoteEpubData.get(key)._lastUpdated < localLastUpdate
-            ) {
-              entriesNeedCloudUpdate.push(localEntry);
-            } else if (remoteEpubData.get(key)._lastUpdated > localLastUpdate) {
-              await putCloudEpubData(remoteEpubData.get(key), true);
-            }
-            remoteEpubData.delete(key);
-          }
-          for (const remoteEntry of remoteEpubData.values()) {
-            console.log("adding remote epub data to local db", remoteEntry);
-            await putCloudEpubData(remoteEntry, true);
-          }
-          const epubDataNeedCloudUpdate = [];
-          for (const localEntry of entriesNeedCloudUpdate) {
-            const key = localEntry.entryId ?? localEntry.key;
-            console.log(`added ${key} cloud update list`);
-            epubDataNeedCloudUpdate.push(await getWholeEpubData(key));
-          }
-          if (epubDataNeedCloudUpdate.length > 0) {
-            console.log(
-              `updating ${epubDataNeedCloudUpdate.length} epub data to the cloud`
-            );
-            await syncMultipleEpubDataToCloud(epubDataNeedCloudUpdate);
-          }
-          console.log("finished epub data sync");
-        })
+      syncEpubDataWithCloud()
         .catch((error) => console.error(error))
         .finally(() => {
           setLoadingProgress((prev) =>
