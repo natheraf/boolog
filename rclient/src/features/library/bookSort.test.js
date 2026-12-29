@@ -73,6 +73,25 @@ test("author sort tiebreak follows the sort direction", () => {
   expect(res.map((book) => book._id)).toEqual(["solaris", "dune"]);
 });
 
+test("title sort orders embedded numbers naturally", () => {
+  const books = [
+    { _id: "vol100", title: "xyz vol 100" },
+    { _id: "vol13", title: "xyz vol 13" },
+    { _id: "vol2", title: "xyz vol 2" },
+  ];
+  const res = sortLibraryBooks(books, { by: "title", direction: "asc" });
+  expect(res.map((book) => book._id)).toEqual(["vol2", "vol13", "vol100"]);
+});
+
+test("author tiebreak orders embedded numbers naturally", () => {
+  const books = [
+    { _id: "vol13", authors: ["Seq"], title: "xyz vol 13" },
+    { _id: "vol2", authors: ["Seq"], title: "xyz vol 2" },
+  ];
+  const res = sortLibraryBooks(books, { by: "author", direction: "asc" });
+  expect(res.map((book) => book._id)).toEqual(["vol2", "vol13"]);
+});
+
 test("publish year sort handles numbers, strings and missing years", () => {
   const books = [
     { _id: "date-string", publish_year: "2010-05-01" },

@@ -31,8 +31,8 @@ const localeComparator = (dir, keys) => (a, b) => {
   for (const get of keys) {
     const result =
       dir === "asc"
-        ? get(a).localeCompare(get(b))
-        : get(b).localeCompare(get(a));
+        ? get(a).localeCompare(get(b), undefined, { numeric: true })
+        : get(b).localeCompare(get(a), undefined, { numeric: true });
     if (result !== 0) {
       return result;
     }
