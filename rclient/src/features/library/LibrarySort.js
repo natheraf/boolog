@@ -6,6 +6,7 @@ const sortOptions = [
   { label: "Date added", value: "dateAdded" },
   { label: "Title", value: "title" },
   { label: "Author", value: "author" },
+  { label: "Release year", value: "publishYear" },
 ];
 
 const directionOptions = [
