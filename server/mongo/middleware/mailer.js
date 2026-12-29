@@ -6,7 +6,6 @@ const { generateRandomCode } = require("./utils.js");
 
 const emailAuthenticationCheck = (req) =>
   new Promise((resolve, reject) => {
-    // COOKIE_PATH is the app's path prefix (/N/ in per-PR previews, / elsewhere)
     const link = `${req.header("Origin")}${process.env.COOKIE_PATH || "/"}login/passwordless`;
     const code = generateRandomCode(64);
     const codeId = generateRandomCode(64);

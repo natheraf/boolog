@@ -49,11 +49,8 @@ jobs:
         run: |
           set -euo pipefail
           teardown() {
-            # --rmi all reclaims the project's tagged images; compose versions without the flag fall back to plain down
             docker compose -p "boolog-preview-pr$1" down -v --remove-orphans --rmi all ||
-              docker compose -p "boolog-preview-pr$1" down -v --remove-orphans ||
               echo "::warning::teardown of boolog-preview-pr$1 reported an error (or found no project); continuing"
-            # name-filtered sweep for images left behind by projects that are already gone
             docker images --format '{{.Repository}}:{{.Tag}}' | grep "^boolog-preview-pr$1-" |
               xargs -r docker rmi || true
             docker image prune -f
@@ -62,7 +59,6 @@ jobs:
             teardown "$PR_NUMBER"
           fi
           if [ "${SWEEP:-}" = "true" ]; then
-            # -a: include stopped/crashed per-PR projects so their volumes do not leak
             projects=$(docker ps -a --format '{{.Label "com.docker.compose.project"}}' |
               grep -oE '^boolog-preview-pr[0-9]+$' | sort -u || true)
             for project in $projects; do

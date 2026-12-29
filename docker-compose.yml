@@ -57,5 +57,3 @@ services:
 volumes:
   mongodata:
   qdrantdata:
-
-# wipe old volume schema with `docker compose -p boolog-preview-pr<N> down -v`
