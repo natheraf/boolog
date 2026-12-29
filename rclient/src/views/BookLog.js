@@ -440,12 +440,13 @@ export const BookLog = () => {
                 >
                   <Stack
                     direction="row"
-                    spacing={2}
                     alignItems={"center"}
                     sx={{ width: "100%" }}
                   >
-                    {obj.labelIcon}
-                    <Typography variant="h5">{obj.label}</Typography>
+                    <Stack direction="row" spacing={2} alignItems={"center"}>
+                      {obj.labelIcon}
+                      <Typography variant="h5">{obj.label}</Typography>
+                    </Stack>
                     <Stack
                       direction="row"
                       spacing={1}
