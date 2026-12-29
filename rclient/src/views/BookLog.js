@@ -48,6 +48,7 @@ import {
   defaultShelfSorts,
   sortLibraryBooks,
 } from "../features/library/bookSort";
+import { goToAppPath } from "../utils/navigationUtils";
 
 export const BookLog = () => {
   const addAlert = React.useContext(AlertsContext).addAlert;
@@ -117,7 +118,7 @@ export const BookLog = () => {
             type: res.data.type,
           }
         );
-        addBookFromEpub(file).then(() => (window.location.href = "/books"));
+        addBookFromEpub(file).then(() => goToAppPath("books"));
       })
       .catch((error) =>
         error instanceof Error
