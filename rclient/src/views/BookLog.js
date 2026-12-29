@@ -43,6 +43,7 @@ import {
 } from "../api/Axios";
 import { EpubReaderV2 } from "../features/epub/components/EpubReaderV2";
 import { attachEndPage } from "../features/epub/endPage";
+import { goToBooks } from "../utils/navigationUtils";
 
 export const BookLog = () => {
   const addAlert = React.useContext(AlertsContext).addAlert;
@@ -106,9 +107,7 @@ export const BookLog = () => {
             type: res.data.type,
           }
         );
-        addBookFromEpub(file).then(
-          () => (window.location.href = `${process.env.PUBLIC_URL || ""}/books`)
-        );
+        addBookFromEpub(file).then(goToBooks);
       })
       .catch((error) =>
         error instanceof Error
