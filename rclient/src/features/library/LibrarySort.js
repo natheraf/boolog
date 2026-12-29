@@ -1,6 +1,6 @@
 import * as React from "react";
 import PropTypes from "prop-types";
-import { Box, IconButton, MenuItem, Select, Stack } from "@mui/material";
+import { Box, MenuItem, Select, Stack } from "@mui/material";
 import ArrowUpwardIcon from "@mui/icons-material/ArrowUpward";
 import ArrowDownwardIcon from "@mui/icons-material/ArrowDownward";
 
@@ -44,27 +44,38 @@ export const LibrarySort = ({ sort, setSort }) => {
             selected;
           return (
             <Box
-              component="span"
-              sx={{ display: "inline-flex", alignItems: "center" }}
+              component="button"
+              type="button"
+              aria-label={`Toggle sort direction (currently ${directionLabel})`}
+              onMouseDown={(event) => event.stopPropagation()}
+              onKeyDown={(event) => event.stopPropagation()}
+              onClick={(event) => {
+                event.stopPropagation();
+                toggleDirection();
+              }}
+              sx={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 0.5,
+                p: 0,
+                border: 0,
+                background: "none",
+                font: "inherit",
+                color: "inherit",
+                cursor: "pointer",
+                "&:focus-visible": {
+                  outline: "2px solid",
+                  outlineColor: (theme) => theme.palette.primary.main,
+                  borderRadius: 1,
+                },
+              }}
             >
               {label}
-              <IconButton
-                size="small"
-                aria-label={`Sort direction: ${directionLabel}`}
-                onMouseDown={(event) => event.stopPropagation()}
-                onKeyDown={(event) => event.stopPropagation()}
-                onClick={(event) => {
-                  event.stopPropagation();
-                  toggleDirection();
-                }}
-                sx={{ p: 0.25, ml: 0.5 }}
-              >
-                {sort.direction === "asc" ? (
-                  <ArrowUpwardIcon sx={{ fontSize: 18 }} />
-                ) : (
-                  <ArrowDownwardIcon sx={{ fontSize: 18 }} />
-                )}
-              </IconButton>
+              {sort.direction === "asc" ? (
+                <ArrowUpwardIcon sx={{ fontSize: 16 }} />
+              ) : (
+                <ArrowDownwardIcon sx={{ fontSize: 16 }} />
+              )}
             </Box>
           );
         }}
