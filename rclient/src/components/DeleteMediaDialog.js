@@ -18,6 +18,12 @@ export const DeleteMediaDialog = ({
     <Dialog
       open={openDeleteAlert}
       onClose={() => setOpenDeleteAlert(false)}
+      onKeyDown={(event) => {
+        if (event.key === "Enter") {
+          event.preventDefault();
+          setOpenDeleteAlert(false);
+        }
+      }}
       aria-labelledby="delete-entry"
       aria-describedby="delete-this-media-from-library"
     >
@@ -33,7 +39,7 @@ export const DeleteMediaDialog = ({
         </DialogContentText>
       </DialogContent>
       <DialogActions>
-        <Button variant="outlined" onClick={() => setOpenDeleteAlert(false)}>
+        <Button variant="outlined" onClick={() => setOpenDeleteAlert(false)} autoFocus>
           Cancel
         </Button>
         <Button
@@ -46,7 +52,6 @@ export const DeleteMediaDialog = ({
                 actionArea.onBookDeleted?.();
               });
           }}
-          autoFocus
         >
           Confirm
         </Button>
