@@ -12,18 +12,23 @@ const sortOptions = [
 ];
 
 export const LibrarySort = ({ sort, setSort }) => {
+  const isAscending = sort.direction === "asc";
+  const DirectionIcon = isAscending ? ArrowUpwardIcon : ArrowDownwardIcon;
+  const directionLabel = isAscending ? "ascending" : "descending";
+
+  const currentLabel =
+    sortOptions.find((option) => option.value === sort.by)?.label ?? sort.by;
+
   const handleTypeChange = (event) => {
-    setSort({ ...sort, by: event.target.value });
+    setSort({ by: event.target.value, direction: "asc" });
   };
 
-  const toggleDirection = () => {
-    setSort({
-      ...sort,
-      direction: sort.direction === "asc" ? "des" : "asc",
-    });
+  const handleOptionClick = (value) => {
+    if (value !== sort.by) {
+      return;
+    }
+    setSort({ ...sort, direction: isAscending ? "des" : "asc" });
   };
-
-  const directionLabel = sort.direction === "asc" ? "ascending" : "descending";
 
   return (
     <Stack
@@ -37,54 +42,37 @@ export const LibrarySort = ({ sort, setSort }) => {
         value={sort.by}
         onChange={handleTypeChange}
         size="small"
-        inputProps={{ "aria-label": "Sort by" }}
-        renderValue={(selected) => {
-          const label =
-            sortOptions.find((option) => option.value === selected)?.label ??
-            selected;
-          return (
-            <Box
-              component="button"
-              type="button"
-              aria-label={`Toggle sort direction (currently ${directionLabel})`}
-              onMouseDown={(event) => event.stopPropagation()}
-              onKeyDown={(event) => event.stopPropagation()}
-              onClick={(event) => {
-                event.stopPropagation();
-                toggleDirection();
-              }}
-              sx={{
-                display: "inline-flex",
-                alignItems: "center",
-                gap: 0.5,
-                p: 0,
-                border: 0,
-                background: "none",
-                font: "inherit",
-                color: "inherit",
-                cursor: "pointer",
-                "&:focus-visible": {
-                  outline: "2px solid",
-                  outlineColor: (theme) => theme.palette.primary.main,
-                  borderRadius: 1,
-                },
-              }}
-            >
-              {label}
-              {sort.direction === "asc" ? (
-                <ArrowUpwardIcon sx={{ fontSize: 16 }} />
-              ) : (
-                <ArrowDownwardIcon sx={{ fontSize: 16 }} />
-              )}
-            </Box>
-          );
+        inputProps={{
+          "aria-label": `Sort by: ${currentLabel}, ${directionLabel}`,
         }}
+        renderValue={() => (
+          <Box
+            component="span"
+            sx={{ display: "inline-flex", alignItems: "center", gap: 0.5 }}
+          >
+            {currentLabel}
+            <DirectionIcon aria-hidden="true" sx={{ fontSize: 16 }} />
+          </Box>
+        )}
       >
-        {sortOptions.map((option) => (
-          <MenuItem key={option.value} value={option.value}>
-            {option.label}
-          </MenuItem>
-        ))}
+        {sortOptions.map((option) => {
+          const isSelected = option.value === sort.by;
+          return (
+            <MenuItem
+              key={option.value}
+              value={option.value}
+              aria-label={
+                isSelected ? `${option.label}, ${directionLabel}` : undefined
+              }
+              onClick={() => handleOptionClick(option.value)}
+            >
+              {option.label}
+              {isSelected ? (
+                <DirectionIcon aria-hidden="true" sx={{ fontSize: 16, ml: 1 }} />
+              ) : null}
+            </MenuItem>
+          );
+        })}
       </Select>
     </Stack>
   );
