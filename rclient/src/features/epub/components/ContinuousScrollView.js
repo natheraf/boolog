@@ -128,13 +128,13 @@ export const ContinuousScrollView = ({
     if (attributeName === "id") {
       element = document.getElementById(attributeValue);
     } else if (attributeName === "class") {
-      element = document.getElementsByClassName(attributeName)[0];
+      element = document.getElementsByClassName(attributeValue)[0];
     } else {
       element = document.querySelector(
         `[${attributeName}="${attributeValue}"]`
       );
     }
-    if (element !== null) {
+    if (element) {
       const elementRect = element.getBoundingClientRect();
       const contentRect = document
         .getElementById("content")

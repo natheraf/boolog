@@ -5,6 +5,7 @@ import { UserInfoContext } from "../../context/UserInfo";
 import { handleSimpleRequest } from "../../api/Axios";
 import { Box, Button, Paper, Stack, Typography } from "@mui/material";
 import { getGoogleSignInWithDriveURL } from "../../api/GoogleAPI";
+import { goToAppPath } from "../../utils/navigationUtils";
 
 export const GoogleAuth = () => {
   const addAlert = React.useContext(AlertsContext).addAlert;
@@ -33,7 +34,7 @@ export const GoogleAuth = () => {
         addAlert(error.toString(), "error");
         navigate("/login");
       })
-      .finally(() => (window.location.href = "/"));
+      .finally(goToAppPath);
 
   const handleGoogleSignInWithDriveClick = () => {
     getGoogleSignInWithDriveURL().then((signInURL) =>

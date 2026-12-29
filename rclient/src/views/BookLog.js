@@ -46,6 +46,7 @@ import {
 import { EpubReaderV2 } from "../features/epub/components/EpubReaderV2";
 import { attachEndPage } from "../features/epub/endPage";
 import { computeReadingProgress } from "../features/epub/progress";
+import { goToAppPath } from "../utils/navigationUtils";
 
 const attachReadingProgress = (books) =>
   Promise.all(
@@ -145,7 +146,7 @@ export const BookLog = () => {
             type: res.data.type,
           }
         );
-        addBookFromEpub(file).then(() => (window.location.href = "/books"));
+        addBookFromEpub(file).then(() => goToAppPath("books"));
       })
       .catch((error) =>
         error instanceof Error

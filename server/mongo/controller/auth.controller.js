@@ -13,8 +13,9 @@ const { ObjectId } = require("mongodb");
 
 const SESSION_DURATION_MS = 60 * 60 * 24 * 7 * 1000;
 const COOKIE_OPTIONS = {
-  secure: true,
+  secure: process.env.COOKIE_SECURE !== "false",
   sameSite: "Strict",
+  path: process.env.COOKIE_PATH || "/",
 };
 
 const clearSessionCookies = (res, localUserId) => {

@@ -4,6 +4,8 @@ services:
     env_file: ./server/.env
     environment:
       CLIENT_ORIGIN: ${PREVIEW_URL:-http://localhost:3000}
+      COOKIE_PATH: ${COOKIE_PATH:-/}
+      COOKIE_SECURE: ${COOKIE_SECURE:-true}
       MONGODB_URI: mongodb://mongo:27017
       QDRANT_HOST: qdrant
       QDRANT_PORT: 6333
@@ -18,7 +20,10 @@ services:
       qdrant:
         condition: service_healthy
   client:
-    build: ./rclient
+    build:
+      context: ./rclient
+      args:
+        PUBLIC_URL: ${PUBLIC_URL:-}
     env_file: ./rclient/.env
     restart: unless-stopped
     ports:
@@ -52,5 +57,3 @@ services:
 volumes:
   mongodata:
   qdrantdata:
-
-# wipe old volume schema with `docker compose -p boolog-preview down -v`

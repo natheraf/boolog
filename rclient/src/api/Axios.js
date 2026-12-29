@@ -4,7 +4,7 @@ axios.defaults.withCredentials = true;
 const api =
   process.env.REACT_APP_API_URL ??
   (process.env.NODE_ENV === "production"
-    ? "/api"
+    ? `${process.env.PUBLIC_URL || ""}/api`
     : `${window.location.protocol}//${window.location.hostname}:${process.env.REACT_APP_SERVER_PORT}/api`);
 
 const httpMethodFunctions = new Map([
