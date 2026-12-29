@@ -199,6 +199,33 @@ export const BookLog = () => {
       });
     });
 
+  const loadLibrary = () =>
+    getAllBooks()
+      .then((res) =>
+        addUrlsToLocalBooks(res).then((res) => {
+          const obj = {
+            Reading: { items: [], total_items: 0 },
+            Paused: { items: [], total_items: 0 },
+            Planning: { items: [], total_items: 0 },
+            Dropped: { items: [], total_items: 0 },
+            Finished: { items: [], total_items: 0 },
+          };
+          for (const item of res) {
+            obj[item.status].items.push(item);
+          }
+          setShowImportSample(res.length === 0);
+          setLibrary(obj);
+          setIsLoading(false);
+        })
+      )
+      .catch((error) => {
+        console.log(error);
+        addAlert(
+          "Unable to get library data. Please contact support@ericma.net",
+          "error"
+        );
+      });
+
   const actionArea = {
     api: indexedDBBooksInterface,
     mediaUniqueIdentifier: ["_id", "xId"],
@@ -206,6 +233,7 @@ export const BookLog = () => {
     inLibrary: true,
     imageOnClick: handleOpenEpub,
     imageOnClickKey: "fileId",
+    onBookDeleted: loadLibrary,
   };
 
   const statuses = [
@@ -245,31 +273,7 @@ export const BookLog = () => {
   });
 
   React.useEffect(() => {
-    getAllBooks()
-      .then((res) =>
-        addUrlsToLocalBooks(res).then((res) => {
-          const obj = {
-            Reading: { items: [], total_items: 0 },
-            Paused: { items: [], total_items: 0 },
-            Planning: { items: [], total_items: 0 },
-            Dropped: { items: [], total_items: 0 },
-            Finished: { items: [], total_items: 0 },
-          };
-          for (const item of res) {
-            obj[item.status].items.push(item);
-          }
-          setShowImportSample(res.length === 0);
-          setLibrary(obj);
-          setIsLoading(false);
-        })
-      )
-      .catch((error) => {
-        console.log(error);
-        addAlert(
-          "Unable to get library data. Please contact support@ericma.net",
-          "error"
-        );
-      });
+    loadLibrary();
     document.body.scrollTop = document.documentElement.scrollTop = 0;
   }, []);
 

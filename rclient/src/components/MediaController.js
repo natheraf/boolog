@@ -77,8 +77,6 @@ export const MediaController = ({ dataObject, actionArea, setDataObject }) => {
         setOpenDeleteAlert={setOpenDeleteAlert}
         actionArea={actionArea}
         mediaObject={mediaObject}
-        syncMediaObject={syncMediaObject}
-        dataObject={dataObject}
       />
       <Grid
         container

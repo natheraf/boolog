@@ -13,13 +13,17 @@ export const DeleteMediaDialog = ({
   setOpenDeleteAlert,
   actionArea,
   mediaObject,
-  syncMediaObject,
-  dataObject,
 }) => {
   return (
     <Dialog
       open={openDeleteAlert}
       onClose={() => setOpenDeleteAlert(false)}
+      onKeyDown={(event) => {
+        if (event.key === "Enter") {
+          event.preventDefault();
+          setOpenDeleteAlert(false);
+        }
+      }}
       aria-labelledby="delete-entry"
       aria-describedby="delete-this-media-from-library"
     >
@@ -27,7 +31,7 @@ export const DeleteMediaDialog = ({
       <DialogContent>
         <DialogContentText>
           Deleting this from your library will immediately destroy all data
-          relating to this entry. Entry will be destroyed after refresh.
+          relating to this entry.
         </DialogContentText>
         <br />
         <DialogContentText>
@@ -35,7 +39,7 @@ export const DeleteMediaDialog = ({
         </DialogContentText>
       </DialogContent>
       <DialogActions>
-        <Button variant="outlined" onClick={() => setOpenDeleteAlert(false)}>
+        <Button variant="outlined" onClick={() => setOpenDeleteAlert(false)} autoFocus>
           Cancel
         </Button>
         <Button
@@ -45,12 +49,9 @@ export const DeleteMediaDialog = ({
             actionArea.api
               .deleteBook(mediaObject, actionArea.mediaUniqueIdentifier)
               .then(() => {
-                syncMediaObject();
-                delete dataObject.status;
-                delete dataObject.fileId;
+                actionArea.onBookDeleted?.();
               });
           }}
-          autoFocus
         >
           Confirm
         </Button>
@@ -64,6 +65,4 @@ DeleteMediaDialog.propTypes = {
   actionArea: PropTypes.object.isRequired,
   openDeleteAlert: PropTypes.bool.isRequired,
   setOpenDeleteAlert: PropTypes.func.isRequired,
-  syncMediaObject: PropTypes.func.isRequired,
-  dataObject: PropTypes.object.isRequired,
 };
