@@ -25,7 +25,7 @@ export const DeleteMediaDialog = ({
       <DialogContent>
         <DialogContentText>
           Deleting this from your library will immediately destroy all data
-          relating to this entry. Entry will be destroyed after refresh.
+          relating to this entry.
         </DialogContentText>
         <br />
         <DialogContentText>
