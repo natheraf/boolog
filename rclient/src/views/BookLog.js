@@ -45,7 +45,7 @@ import { EpubReaderV2 } from "../features/epub/components/EpubReaderV2";
 import { attachEndPage } from "../features/epub/endPage";
 import { LibrarySort } from "../features/library/LibrarySort";
 import {
-  DEFAULT_BOOK_SORT,
+  defaultShelfSorts,
   sortLibraryBooks,
 } from "../features/library/bookSort";
 
@@ -73,9 +73,11 @@ export const BookLog = () => {
   );
   const [openEpubReader, setOpenEpubReader] = React.useState(false);
   const [epub, setEpub] = React.useState(null);
-  const [sort, setSort] = React.useState(() => {
-    const storedSort = localStorage.getItem("BookLogSortSettings");
-    return storedSort !== null ? JSON.parse(storedSort) : DEFAULT_BOOK_SORT;
+  const [shelfSorts, setShelfSorts] = React.useState(() => {
+    const storedShelfSorts = localStorage.getItem("BookLogShelfSortSettings");
+    return storedShelfSorts !== null
+      ? JSON.parse(storedShelfSorts)
+      : defaultShelfSorts(Object.keys(library));
   });
   const [isLoading, setIsLoading] = React.useState(true);
   const [isImporting, setIsImporting] = React.useState(false);
@@ -170,9 +172,13 @@ export const BookLog = () => {
     event.preventDefault();
   };
 
-  const handleSortChange = (newSort) => {
-    setSort(newSort);
-    localStorage.setItem("BookLogSortSettings", JSON.stringify(newSort));
+  const handleShelfSortChange = (status, newSort) => {
+    const nextShelfSorts = { ...shelfSorts, [status]: newSort };
+    setShelfSorts(nextShelfSorts);
+    localStorage.setItem(
+      "BookLogShelfSortSettings",
+      JSON.stringify(nextShelfSorts)
+    );
   };
 
   const handleOpenEpub = (id, fileId) =>
@@ -289,10 +295,13 @@ export const BookLog = () => {
   const sortedLibrary = React.useMemo(() => {
     const res = {};
     for (const [status, shelf] of Object.entries(library)) {
-      res[status] = { ...shelf, items: sortLibraryBooks(shelf.items, sort) };
+      res[status] = {
+        ...shelf,
+        items: sortLibraryBooks(shelf.items, shelfSorts[status]),
+      };
     }
     return res;
-  }, [library, sort]);
+  }, [library, shelfSorts]);
 
   if (isLoading) {
     return (
@@ -404,7 +413,6 @@ export const BookLog = () => {
               </Typography>
             </Fade>
           ) : null}
-          <LibrarySort sort={sort} setSort={handleSortChange} />
           {statuses.map((obj, index) => (
             <Slide
               key={obj.status}
@@ -417,20 +425,42 @@ export const BookLog = () => {
                 slotProps={{
                   transition: { timeout: 400 * theme.transitions.reduceMotion },
                 }}
-                onChange={() => {
-                  setExpanded((prev) => ({
-                    ...prev,
-                    [obj.status]: !prev[obj.status],
-                  }));
+                onChange={(_event, isExpanded) => {
+                  if (isExpanded) {
+                    setExpanded((prev) => ({
+                      ...prev,
+                      [obj.status]: true,
+                    }));
+                  }
                 }}
               >
                 <AccordionSummary
                   aria-controls={obj.label}
                   expandIcon={<ExpandMoreIcon />}
                 >
-                  <Stack direction="row" spacing={2} alignItems={"center"}>
+                  <Stack
+                    direction="row"
+                    spacing={2}
+                    alignItems={"center"}
+                    sx={{ width: "100%" }}
+                  >
                     {obj.labelIcon}
                     <Typography variant="h5">{obj.label}</Typography>
+                    <Stack
+                      direction="row"
+                      spacing={1}
+                      alignItems="center"
+                      sx={{ ml: "auto" }}
+                      onClick={(event) => event.stopPropagation()}
+                    >
+                      <Typography>Sort by:</Typography>
+                      <LibrarySort
+                        sort={shelfSorts[obj.status]}
+                        setSort={(newSort) =>
+                          handleShelfSortChange(obj.status, newSort)
+                        }
+                      />
+                    </Stack>
                   </Stack>
                 </AccordionSummary>
                 <AccordionDetails>

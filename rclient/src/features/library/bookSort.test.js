@@ -1,4 +1,8 @@
-import { DEFAULT_BOOK_SORT, sortLibraryBooks } from "./bookSort";
+import {
+  DEFAULT_BOOK_SORT,
+  defaultShelfSorts,
+  sortLibraryBooks,
+} from "./bookSort";
 
 test("default sort puts the earliest added book first", () => {
   const books = [
@@ -68,4 +72,24 @@ test("sorting returns a new array without mutating the input", () => {
   const res = sortLibraryBooks(books, DEFAULT_BOOK_SORT);
   expect(res).not.toBe(books);
   expect(books.map((book) => book._id)).toEqual(["b", "a"]);
+});
+
+test("defaultShelfSorts gives every shelf the default sort", () => {
+  const res = defaultShelfSorts(["Reading", "Paused", "Finished"]);
+  expect(res).toEqual({
+    Reading: DEFAULT_BOOK_SORT,
+    Paused: DEFAULT_BOOK_SORT,
+    Finished: DEFAULT_BOOK_SORT,
+  });
+});
+
+test("each shelf's default sort is its own object", () => {
+  const res = defaultShelfSorts(["Reading", "Paused"]);
+  expect(res.Reading).not.toBe(res.Paused);
+  res.Reading.by = "title";
+  expect(res.Paused).toEqual(DEFAULT_BOOK_SORT);
+});
+
+test("defaultShelfSorts of an empty list is an empty map", () => {
+  expect(defaultShelfSorts([])).toEqual({});
 });

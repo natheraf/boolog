@@ -1,5 +1,10 @@
 export const DEFAULT_BOOK_SORT = { by: "dateAdded", direction: "asc" };
 
+export const defaultShelfSorts = (statuses) =>
+  Object.fromEntries(
+    statuses.map((status) => [status, { ...DEFAULT_BOOK_SORT }])
+  );
+
 const getDateAdded = (book) => book._dateAdded ?? book._lastUpdated ?? 0;
 
 const getTitle = (book) => book.title ?? "";
