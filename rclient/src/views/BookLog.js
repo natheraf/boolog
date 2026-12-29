@@ -427,12 +427,10 @@ export const BookLog = () => {
                   transition: { timeout: 400 * theme.transitions.reduceMotion },
                 }}
                 onChange={(_event, isExpanded) => {
-                  if (isExpanded) {
-                    setExpanded((prev) => ({
-                      ...prev,
-                      [obj.status]: true,
-                    }));
-                  }
+                  setExpanded((prev) => ({
+                    ...prev,
+                    [obj.status]: isExpanded,
+                  }));
                 }}
               >
                 <AccordionSummary
