@@ -3,7 +3,7 @@ import { handleSimpleRequest } from "../../api/Axios";
 import { AlertsContext } from "../../context/Alerts";
 import * as React from "react";
 import { UserInfoContext } from "../../context/UserInfo";
-import { goToAppBase } from "../../utils/navigationUtils";
+import { goToAppPath } from "../../utils/navigationUtils";
 
 export const Passwordless = () => {
   const navigate = useNavigate();
@@ -28,7 +28,7 @@ export const Passwordless = () => {
           userInfoContext.refreshAndIsLoggedIn();
         })
         .catch((error) => addAlert(error.toString(), "error"))
-        .finally(goToAppBase);
+        .finally(goToAppPath);
     } else if (purpose === "signup") {
       handleSimpleRequest(
         "post",

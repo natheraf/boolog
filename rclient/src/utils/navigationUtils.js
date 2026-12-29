@@ -1,7 +1,5 @@
-export const goToAppBase = () => {
-  window.location.href = process.env.PUBLIC_URL || "/";
-};
-
-export const goToBooks = () => {
-  window.location.href = `${process.env.PUBLIC_URL || ""}/books`;
+export const goToAppPath = (path) => {
+  window.location.href = path
+    ? `${process.env.PUBLIC_URL || ""}/${path}`
+    : process.env.PUBLIC_URL || "/";
 };
