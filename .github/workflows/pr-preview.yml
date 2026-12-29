@@ -96,7 +96,6 @@ jobs:
           } > preview.env
           docker compose --env-file preview.env -p "boolog-preview-pr$N" up -d --build --remove-orphans
           docker image prune -f
-          # PRs branched before the router existed lack the script; fall back to main's copy
           SYNC=./preview/router-sync.sh
           if [ ! -f "$SYNC" ]; then
             if git fetch --depth=1 origin main > /dev/null 2>&1 &&
