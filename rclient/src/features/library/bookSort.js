@@ -12,16 +12,39 @@ const getTitle = (book) => book.title ?? "";
 const getAuthor = (book) =>
   Array.isArray(book.authors) ? (book.authors[0] ?? "") : (book.authors ?? "");
 
-const dateComparator = (dir, get) => (a, b) =>
-  dir === "asc" ? get(a) - get(b) : get(b) - get(a);
+const getPublishYear = (book) => {
+  const year = parseInt(book.publish_year, 10);
+  return Number.isFinite(year) ? year : 0;
+};
 
-const localeComparator = (dir, get) => (a, b) =>
-  dir === "asc" ? get(a).localeCompare(get(b)) : get(b).localeCompare(get(a));
+const dateComparator = (dir, keys) => (a, b) => {
+  for (const get of keys) {
+    const result = dir === "asc" ? get(a) - get(b) : get(b) - get(a);
+    if (result !== 0) {
+      return result;
+    }
+  }
+  return 0;
+};
+
+const localeComparator = (dir, keys) => (a, b) => {
+  for (const get of keys) {
+    const result =
+      dir === "asc"
+        ? get(a).localeCompare(get(b))
+        : get(b).localeCompare(get(a));
+    if (result !== 0) {
+      return result;
+    }
+  }
+  return 0;
+};
 
 const sortStrategies = {
-  dateAdded: { get: getDateAdded, compare: dateComparator },
-  title: { get: getTitle, compare: localeComparator },
-  author: { get: getAuthor, compare: localeComparator },
+  dateAdded: { keys: [getDateAdded], compare: dateComparator },
+  title: { keys: [getTitle], compare: localeComparator },
+  author: { keys: [getAuthor, getTitle], compare: localeComparator },
+  publishYear: { keys: [getPublishYear], compare: dateComparator },
 };
 
 export const sortLibraryBooks = (books, sort) => {
@@ -29,5 +52,5 @@ export const sortLibraryBooks = (books, sort) => {
   if (strategy === undefined) {
     return [...books];
   }
-  return [...books].sort(strategy.compare(sort.direction, strategy.get));
+  return [...books].sort(strategy.compare(sort.direction, strategy.keys));
 };

@@ -55,6 +55,51 @@ test("author sort uses the first author and accepts string authors", () => {
   expect(res.map((book) => book._id)).toEqual(["a", "m", "z"]);
 });
 
+test("author sort breaks ties by title ascending", () => {
+  const books = [
+    { _id: "solaris", authors: ["Herbert"], title: "Solaris" },
+    { _id: "dune", authors: ["Herbert"], title: "Dune" },
+  ];
+  const res = sortLibraryBooks(books, { by: "author", direction: "asc" });
+  expect(res.map((book) => book._id)).toEqual(["dune", "solaris"]);
+});
+
+test("author sort tiebreak follows the sort direction", () => {
+  const books = [
+    { _id: "dune", authors: ["Herbert"], title: "Dune" },
+    { _id: "solaris", authors: ["Herbert"], title: "Solaris" },
+  ];
+  const res = sortLibraryBooks(books, { by: "author", direction: "des" });
+  expect(res.map((book) => book._id)).toEqual(["solaris", "dune"]);
+});
+
+test("publish year sort handles numbers, strings and missing years", () => {
+  const books = [
+    { _id: "date-string", publish_year: "2010-05-01" },
+    { _id: "number", publish_year: 1925 },
+    { _id: "year-string", publish_year: "2003" },
+    { _id: "missing" },
+  ];
+  const res = sortLibraryBooks(books, { by: "publishYear", direction: "asc" });
+  expect(res.map((book) => book._id)).toEqual([
+    "missing",
+    "number",
+    "year-string",
+    "date-string",
+  ]);
+});
+
+test("books without a usable publish year sort as zero", () => {
+  const books = [
+    { _id: "garbage", publish_year: "not-a-year" },
+    { _id: "known", publish_year: 2003 },
+  ];
+  const asc = sortLibraryBooks(books, { by: "publishYear", direction: "asc" });
+  expect(asc.map((book) => book._id)).toEqual(["garbage", "known"]);
+  const des = sortLibraryBooks(books, { by: "publishYear", direction: "des" });
+  expect(des.map((book) => book._id)).toEqual(["known", "garbage"]);
+});
+
 test("unknown sort keys leave the order untouched", () => {
   const books = [
     { _id: "b", title: "B" },
