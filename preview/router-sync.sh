@@ -209,10 +209,19 @@ ensure_router() {
     exit 1
   fi
 
-  docker run -d --name "$ROUTER" --network host --restart unless-stopped \
-    -v "$DIR/www:/usr/share/nginx/html:ro" \
-    -v "$DIR/conf:/etc/nginx/conf.d:ro" \
-    nginx:alpine > /dev/null
+  if ! docker run -d --name "$ROUTER" --network host --restart unless-stopped \
+       -v "$DIR/www:/usr/share/nginx/html:ro" \
+       -v "$DIR/conf:/etc/nginx/conf.d:ro" \
+       nginx:alpine > /dev/null; then
+    # same rollback as the health-check path below: without this, a failed start
+    # would leave :8103 with neither router nor legacy client until the next sync
+    if [ -f "$DIR/conf/previews.conf.bak" ]; then
+      cp "$DIR/conf/previews.conf.bak" "$DIR/conf/previews.conf"
+    fi
+    rollback_legacy "$legacy"
+    echo "router-sync: failed to start the router container on :8103" >&2
+    exit 1
+  fi
 
   if ! router_healthy; then
     docker logs --tail 50 "$ROUTER" || true

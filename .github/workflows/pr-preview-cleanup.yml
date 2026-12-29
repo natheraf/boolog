@@ -70,7 +70,10 @@ jobs:
           }
           # the router lock serializes root teardown against in-flight router syncs
           # and against in-flight root deploys: a deploy publishes its marker under
-          # this same lock, so a fresh marker means leave the root preview alone
+          # this same lock, so a fresh marker means leave the root preview alone.
+          # $1 is the source PR the caller's decision was based on, read outside
+          # the lock; under the lock it is re-read, because a deploy that landed
+          # in between has recorded (under this same lock) a different source.
           root_teardown_locked() {
             mkdir -p "$LOCK_DIR"
             exec 9>"$LOCK_DIR/.sync.lock"
@@ -87,6 +90,13 @@ jobs:
               echo "root-deploy marker is ${age}s old; treating it as stale and removing it"
               rm -f "$marker"
             fi
+            local current
+            current=$(cat "$P/root-source-pr" 2>/dev/null || true)
+            if [ "$current" != "$1" ]; then
+              echo "::warning::root-source-pr changed during teardown (${1:-none} -> ${current:-none}); leaving the root preview in place — re-run to evaluate the current source"
+              exec 9>&-
+              return 0
+            fi
             teardown_root
             exec 9>&-
             torn_root=true
@@ -94,7 +104,7 @@ jobs:
           if [ -n "${PR_NUMBER:-}" ]; then
             teardown "$PR_NUMBER"
             if [ -f "$P/root-source-pr" ] && [ "$(cat "$P/root-source-pr")" = "$PR_NUMBER" ]; then
-              root_teardown_locked
+              root_teardown_locked "$PR_NUMBER"
             fi
           fi
           if [ "${SWEEP:-}" = "true" ]; then
@@ -111,7 +121,7 @@ jobs:
               src=$(cat "$P/root-source-pr")
               case " ${OPEN_PRS:-} " in
                 *" $src "*) ;;
-                *) root_teardown_locked ;;
+                *) root_teardown_locked "$src" ;;
               esac
             elif docker ps -a --format '{{.Label "com.docker.compose.project"}}' | grep -qx boolog-preview-root; then
               echo "::warning::boolog-preview-root exists but has no recorded source PR; leaving it in place"

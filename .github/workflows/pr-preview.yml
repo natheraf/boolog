@@ -170,7 +170,13 @@ jobs:
               echo "::error::compose up failed for boolog-preview-root" >&2
               exit 1
             fi
-            echo "$N" > "$P/root-source-pr"
+            # recorded under the router lock so a concurrent teardown re-checking
+            # the source inside the lock can never act on a value this write
+            # raced: under the lock the file is either the old or the new value
+            {
+              flock 9
+              echo "$N" > "$P/root-source-pr"
+            } 9>"$LOCK_DIR/.sync.lock"
             docker image prune -f
             {
               echo "url=$PREVIEW_ORIGIN/"
