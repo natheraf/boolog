@@ -3,6 +3,8 @@ WORKDIR /app
 COPY package*.json ./
 RUN npm ci
 COPY . .
+ARG PUBLIC_URL=""
+ENV PUBLIC_URL=$PUBLIC_URL
 RUN npm run build
 
 FROM nginx:alpine
