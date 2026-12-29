@@ -24,7 +24,6 @@ previews=$(
     done | sort -k1,1n -u
 )
 
-# the root preview (project boolog-preview-root) serves / when it exists
 root_port=$(
   printf '%s\n' "$ps_out" |
     awk -F'\t' '$1 == "boolog-preview-root" && $2 ~ /client/ && $3 ~ /->80\/tcp/ { print $3 }' |
@@ -62,7 +61,6 @@ generate_conf() {
     proxy_read_timeout 600s;
     proxy_send_timeout 600s;
 
-    # root-level API: whatever serves the root/legacy preview on :8104
     location /api {
         proxy_pass http://127.0.0.1:8104;
         proxy_http_version 1.1;
@@ -83,7 +81,6 @@ generate_conf() {
     }'
     if [ -n "$root_port" ]; then
       printf '%s\n' "
-    # root preview active: / serves it; the preview list lives at /preview/
     location / {
         proxy_pass http://127.0.0.1:${root_port}/;
         proxy_http_version 1.1;
@@ -157,9 +154,6 @@ router_state() {
   fi
 }
 
-# /preview/ is served by the router's own static root under every conf version
-# (an older conf falls through to location /), so it checks the router itself
-# rather than a backend preview client that may be down
 router_healthy() {
   local i
   for i in {1..10}; do
@@ -180,12 +174,6 @@ ensure_router() {
   local state
   state="$(router_state)"
 
-  # A healthy running router is the only fast path. A crash-looping nginx (e.g.
-  # it lost the :8103 bind to the legacy client) shows as running between
-  # restarts, and a stopped container started without freeing the port dies the
-  # same way — either leaves an empty /run/nginx.pid that makes the reload below
-  # fail, so every unhealthy state is rebuilt from scratch. The container is
-  # stateless (conf and www are host mounts), so recreating it costs nothing.
   if [ "$state" = "running" ] && router_healthy; then
     return 0
   fi
@@ -193,7 +181,6 @@ ensure_router() {
     docker rm -f "$ROUTER" > /dev/null 2>&1 || true
   fi
 
-  # the legacy preview client binds :8103 directly and must yield the port
   local legacy=""
   legacy=$(docker ps --filter label=com.docker.compose.project=boolog-preview --format '{{.Names}}' | grep client || true)
   if [ -n "$legacy" ]; then
@@ -213,8 +200,6 @@ ensure_router() {
        -v "$DIR/www:/usr/share/nginx/html:ro" \
        -v "$DIR/conf:/etc/nginx/conf.d:ro" \
        nginx:alpine > /dev/null; then
-    # same rollback as the health-check path below: without this, a failed start
-    # would leave :8103 with neither router nor legacy client until the next sync
     if [ -f "$DIR/conf/previews.conf.bak" ]; then
       cp "$DIR/conf/previews.conf.bak" "$DIR/conf/previews.conf"
     fi
@@ -226,8 +211,6 @@ ensure_router() {
   if ! router_healthy; then
     docker logs --tail 50 "$ROUTER" || true
     docker rm -f "$ROUTER" > /dev/null 2>&1 || true
-    # the new conf was already applied above; put the previous one back so the
-    # conf directory is not left describing a router that does not exist
     if [ -f "$DIR/conf/previews.conf.bak" ]; then
       cp "$DIR/conf/previews.conf.bak" "$DIR/conf/previews.conf"
     fi

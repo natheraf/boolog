@@ -13,8 +13,6 @@ on:
         type: boolean
         default: false
 
-# root deploys all contend for the single root slot (:8103 / and :8104), so they
-# serialize with each other rather than per-PR
 concurrency:
   group: >-
     ${{
@@ -89,9 +87,6 @@ jobs:
           mkdir -p server/git_ignore
           cp "$P/Great_Gatsby.epub" server/git_ignore/
 
-          # Resolve the router-sync script before changing any runner state: root
-          # deploys must not stop the legacy server unless the sync is root-aware.
-          # PRs branched before the router existed lack the script; fall back to main's copy
           SYNC=./preview/router-sync.sh
           if [ ! -f "$SYNC" ]; then
             if git fetch --depth=1 origin main > /dev/null 2>&1 &&
@@ -115,10 +110,6 @@ jobs:
               echo "::error::docker-compose.yml in this PR does not parameterize PORT/SERVER_PORT; it predates the preview port setup. Rebase onto main and redeploy." >&2
               exit 1
             fi
-            # Root deploys and root teardowns must not interleave: publish an
-            # in-progress marker under the router's lock — the same lock teardowns
-            # hold — so a concurrent sweep leaves the root preview alone. The EXIT
-            # trap removes it on success and on every failure path.
             LOCK_DIR="$HOME/actions-runner/boolog-previews"
             MARKER="$P/root-deploy-in-progress"
             mkdir -p "$LOCK_DIR"
@@ -134,8 +125,6 @@ jobs:
                 exit 1
               fi
             done
-            # :8104 must be free for the root server: hand off from the legacy preview
-            # server, or from a previous root deploy being overwritten
             stopped=""
             for c in $(docker ps --filter publish=8104 --format '{{.Names}}'); do
               proj=$(docker inspect --format '{{index .Config.Labels "com.docker.compose.project"}}' "$c")
@@ -163,16 +152,12 @@ jobs:
               echo "PREVIEW_URL=$PREVIEW_ORIGIN"
             } > preview.env
             if ! docker compose --env-file preview.env -p boolog-preview-root up -d --build --remove-orphans; then
-              # leave the runner as we found it: the stopped containers own :8104 again
               if [ -n "$stopped" ]; then
                 printf '%s\n' "$stopped" | xargs docker start > /dev/null || true
               fi
               echo "::error::compose up failed for boolog-preview-root" >&2
               exit 1
             fi
-            # recorded under the router lock so a concurrent teardown re-checking
-            # the source inside the lock can never act on a value this write
-            # raced: under the lock the file is either the old or the new value
             {
               flock 9
               echo "$N" > "$P/root-source-pr"
