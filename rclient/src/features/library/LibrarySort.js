@@ -1,6 +1,6 @@
 import * as React from "react";
 import PropTypes from "prop-types";
-import { Stack, ToggleButton, ToggleButtonGroup } from "@mui/material";
+import { MenuItem, Select, Stack } from "@mui/material";
 
 const sortOptions = [
   { label: "Date added", value: "dateAdded" },
@@ -15,18 +15,12 @@ const directionOptions = [
 ];
 
 export const LibrarySort = ({ sort, setSort }) => {
-  const handleTypeChange = (_event, newSortBy) => {
-    if (newSortBy === null) {
-      return;
-    }
-    setSort({ ...sort, by: newSortBy });
+  const handleTypeChange = (event) => {
+    setSort({ ...sort, by: event.target.value });
   };
 
-  const handleDirectionChange = (_event, newDirection) => {
-    if (newDirection === null) {
-      return;
-    }
-    setSort({ ...sort, direction: newDirection });
+  const handleDirectionChange = (event) => {
+    setSort({ ...sort, direction: event.target.value });
   };
 
   return (
@@ -37,30 +31,30 @@ export const LibrarySort = ({ sort, setSort }) => {
       spacing={1}
       sx={{ flexWrap: "wrap", p: 1 }}
     >
-      <ToggleButtonGroup
-        exclusive
+      <Select
         value={sort.by}
         onChange={handleTypeChange}
         size="small"
+        inputProps={{ "aria-label": "Sort by" }}
       >
         {sortOptions.map((option) => (
-          <ToggleButton key={option.value} value={option.value}>
+          <MenuItem key={option.value} value={option.value}>
             {option.label}
-          </ToggleButton>
+          </MenuItem>
         ))}
-      </ToggleButtonGroup>
-      <ToggleButtonGroup
-        exclusive
+      </Select>
+      <Select
         value={sort.direction}
         onChange={handleDirectionChange}
         size="small"
+        inputProps={{ "aria-label": "Sort direction" }}
       >
         {directionOptions.map((option) => (
-          <ToggleButton key={option.value} value={option.value}>
+          <MenuItem key={option.value} value={option.value}>
             {option.label}
-          </ToggleButton>
+          </MenuItem>
         ))}
-      </ToggleButtonGroup>
+      </Select>
     </Stack>
   );
 };
