@@ -63,6 +63,7 @@ export const addBookFromEpub = (file) =>
           publisher: metadata.publisher?.value
             ? [metadata.publisher?.value]
             : [],
+          publish_year: metadata.date?.value,
           words: metadata.common.words.value,
           status: "Reading",
           api_source: "Local",
