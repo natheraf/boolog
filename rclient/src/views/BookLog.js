@@ -35,7 +35,11 @@ import {
   getEpubDataWithDefault,
   getEpubDataWithDefaultInDotNotation,
 } from "../api/IndexedDB/epubData";
-import { getDefaultDisplayOptions, getDefaultFormatting } from "../api/Local";
+import {
+  getDefaultDisplayOptions,
+  getDefaultFormatting,
+  persistedDisplayOptions,
+} from "../api/Local";
 import { Loading } from "../features/loading/Loading";
 import {
   getFilenameFromContentDisposition,
@@ -187,7 +191,9 @@ export const BookLog = () => {
                 formatting: globalFormatting.formatting,
                 displayOptions: {
                   ...defaultDisplayOptions,
-                  ...globalDisplayOptions.displayOptions,
+                  ...persistedDisplayOptions(
+                    globalDisplayOptions.displayOptions
+                  ),
                 },
               })
             );

@@ -161,6 +161,16 @@ export const defaultDisplayOptions = {
   view: "page",
 };
 
+const sessionOnlyDisplayOptions = new Set(["showHighlights"]);
+
+export const persistedDisplayOptions = (displayOptions) => {
+  const persisted = { ...displayOptions };
+  for (const key of sessionOnlyDisplayOptions) {
+    delete persisted[key];
+  }
+  return persisted;
+};
+
 export const fontFamilies = [
   { label: "Original", value: "inherit", group: null, kind: "local" },
 

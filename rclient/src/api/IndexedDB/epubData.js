@@ -1,6 +1,6 @@
 import { formatMemoKey } from "../../features/epub/formattingUtils";
 import { handleSimpleRequest } from "../Axios";
-import { defaultFormatting } from "../Local";
+import { defaultFormatting, persistedDisplayOptions } from "../Local";
 import { dotNotationArrayToStandard, getLevelDotNotation } from "../utils";
 import { getUserDB, openDatabase } from "./common";
 import { appDataDBVersion, epubDataObjectStore } from "./config";
@@ -319,10 +319,17 @@ const getEpubDataHelper = (db, key) =>
  * @param {boolean} localOnly
  * @returns
  */
-export const putEpubData = (data, globalEpubData, localOnly) =>
-  openDatabase(getUserDB(), appDataDBVersion, (db) =>
+export const putEpubData = (data, globalEpubData, localOnly) => {
+  if (data.key === "epubGlobalDisplayOptions" && data.displayOptions) {
+    data = {
+      ...data,
+      displayOptions: persistedDisplayOptions(data.displayOptions),
+    };
+  }
+  return openDatabase(getUserDB(), appDataDBVersion, (db) =>
     putEpubDataHelper(db, data, globalEpubData, localOnly)
   );
+};
 
 const putEpubDataHelper = (db, data, globalEpubData, localOnly) =>
   new Promise((resolve, reject) => {
