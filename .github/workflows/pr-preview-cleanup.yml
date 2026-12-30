@@ -49,8 +49,7 @@ jobs:
           OPEN_PRS: ${{ steps.openprs.outputs.numbers }}
         run: |
           set -euo pipefail
-          P="$HOME/actions-runner/boolog-preview"
-          LOCK_DIR="$HOME/actions-runner/boolog-previews"
+          source preview/root-lock.sh
           torn_root=false
           teardown() {
             docker compose -p "boolog-preview-pr$1" down -v --remove-orphans --rmi all ||
@@ -65,37 +64,28 @@ jobs:
             docker images --format '{{.Repository}}:{{.Tag}}' | grep "^boolog-preview-root-" |
               xargs -r docker rmi || true
             docker image prune -f
-            rm -f "$P/root-source-pr"
+            root_source_clear
           }
           root_teardown_locked() {
-            mkdir -p "$LOCK_DIR"
-            exec 9>"$LOCK_DIR/.sync.lock"
-            flock 9
-            local marker="$P/root-deploy-in-progress"
-            if [ -f "$marker" ]; then
-              local age=$(( $(date +%s) - $(stat -c %Y "$marker") ))
-              if [ "$age" -lt 2700 ]; then
-                echo "::warning::root deploy in progress (marker ${age}s old); leaving the root preview in place — re-run this teardown after the deploy finishes"
-                exec 9>&-
-                return 0
-              fi
-              echo "root-deploy marker is ${age}s old; treating it as stale and removing it"
-              rm -f "$marker"
+            root_lock_acquire
+            if ! root_marker_reclaim; then
+              root_lock_release
+              return 0
             fi
             local current
-            current=$(cat "$P/root-source-pr" 2>/dev/null || true)
+            current=$(root_source_read)
             if [ "$current" != "$1" ]; then
               echo "::warning::root-source-pr changed during teardown (${1:-none} -> ${current:-none}); leaving the root preview in place — re-run to evaluate the current source"
-              exec 9>&-
+              root_lock_release
               return 0
             fi
             teardown_root
-            exec 9>&-
+            root_lock_release
             torn_root=true
           }
           if [ -n "${PR_NUMBER:-}" ]; then
             teardown "$PR_NUMBER"
-            if [ -f "$P/root-source-pr" ] && [ "$(cat "$P/root-source-pr")" = "$PR_NUMBER" ]; then
+            if [ "$(root_source_read)" = "$PR_NUMBER" ]; then
               root_teardown_locked "$PR_NUMBER"
             fi
           fi
@@ -109,8 +99,8 @@ jobs:
                 *) teardown "$N" ;;
               esac
             done
-            if [ -f "$P/root-source-pr" ]; then
-              src=$(cat "$P/root-source-pr")
+            src=$(root_source_read)
+            if [ -n "$src" ]; then
               case " ${OPEN_PRS:-} " in
                 *" $src "*) ;;
                 *) root_teardown_locked "$src" ;;

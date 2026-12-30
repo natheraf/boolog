@@ -90,7 +90,8 @@ jobs:
           SYNC=./preview/router-sync.sh
           if [ ! -f "$SYNC" ]; then
             if git fetch --depth=1 origin main > /dev/null 2>&1 &&
-               git show origin/main:preview/router-sync.sh > "$RUNNER_TEMP/router-sync.sh" 2> /dev/null; then
+               git show origin/main:preview/router-sync.sh > "$RUNNER_TEMP/router-sync.sh" 2> /dev/null &&
+               git show origin/main:preview/root-lock.sh > "$RUNNER_TEMP/root-lock.sh" 2> /dev/null; then
               SYNC="$RUNNER_TEMP/router-sync.sh"
             else
               SYNC=
@@ -110,14 +111,19 @@ jobs:
               echo "::error::docker-compose.yml in this PR does not parameterize PORT/SERVER_PORT; it predates the preview port setup. Rebase onto main and redeploy." >&2
               exit 1
             fi
-            LOCK_DIR="$HOME/actions-runner/boolog-previews"
-            MARKER="$P/root-deploy-in-progress"
-            mkdir -p "$LOCK_DIR"
-            {
-              flock 9
-              echo "$N" > "$MARKER"
-            } 9>"$LOCK_DIR/.sync.lock"
-            trap '{ flock 9; rm -f "$MARKER"; } 9>"$LOCK_DIR/.sync.lock" 2>/dev/null || true' EXIT
+            ROOT_LOCK=./preview/root-lock.sh
+            if [ ! -f "$ROOT_LOCK" ]; then
+              if git fetch --depth=1 origin main > /dev/null 2>&1 &&
+                 git show origin/main:preview/root-lock.sh > "$RUNNER_TEMP/root-lock.sh" 2> /dev/null; then
+                ROOT_LOCK="$RUNNER_TEMP/root-lock.sh"
+              else
+                echo "::error::root deploys need preview/root-lock.sh; it is missing from this PR and could not be fetched from main. Rebase onto main and redeploy." >&2
+                exit 1
+              fi
+            fi
+            source "$ROOT_LOCK"
+            root_marker_write "$N"
+            trap 'root_marker_clear' EXIT
             for c in $(docker ps --filter publish=8200 --format '{{.Names}}'); do
               proj=$(docker inspect --format '{{index .Config.Labels "com.docker.compose.project"}}' "$c")
               if [ "$proj" != "boolog-preview-root" ]; then
@@ -158,10 +164,7 @@ jobs:
               echo "::error::compose up failed for boolog-preview-root" >&2
               exit 1
             fi
-            {
-              flock 9
-              echo "$N" > "$P/root-source-pr"
-            } 9>"$LOCK_DIR/.sync.lock"
+            root_source_write "$N"
             docker image prune -f
             {
               echo "url=$PREVIEW_ORIGIN/"
