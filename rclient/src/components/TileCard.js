@@ -24,6 +24,16 @@ export const TileCard = ({ data, keysData, actionArea }) => {
     );
   };
 
+  const displayValue = (value) => {
+    if (Array.isArray(value)) {
+      return value.length === 0 ? null : printArray(value);
+    }
+    if (value === null || value === undefined || value === "") {
+      return null;
+    }
+    return value;
+  };
+
   const handleImageOnClick = (id, value) => {
     if (value && actionArea?.imageOnClickKey && actionArea?.imageOnClick) {
       actionArea.imageOnClick(id, value);
@@ -86,10 +96,14 @@ export const TileCard = ({ data, keysData, actionArea }) => {
         }}
       >
         <Stack spacing={1}>
-          {keysData.map((obj) =>
-            obj.key === "title" &&
-            dataObject.read_link !== undefined &&
-            dataObject.read_link.length > 0 ? (
+          {keysData.map((obj) => {
+            const value = displayValue(dataObject[obj.key]);
+            if (value === null) {
+              return null;
+            }
+            return obj.key === "title" &&
+              dataObject.read_link !== undefined &&
+              dataObject.read_link.length > 0 ? (
               <Typography
                 key={obj.key}
                 variant={obj.variant}
@@ -104,7 +118,7 @@ export const TileCard = ({ data, keysData, actionArea }) => {
                 target="_blank"
               >
                 <LinkIcon />
-                {`${obj.label} ${dataObject[obj.key]}`}
+                {`${obj.label} ${value}`}
               </Typography>
             ) : (
               <Typography
@@ -114,13 +128,9 @@ export const TileCard = ({ data, keysData, actionArea }) => {
                   wordBreak: "break-word",
                   textWrap: "pretty",
                 }}
-              >{`${obj.label} ${
-                Array.isArray(dataObject[obj.key])
-                  ? printArray(dataObject[obj.key])
-                  : dataObject[obj.key] ?? "N/A"
-              }`}</Typography>
-            )
-          )}
+              >{`${obj.label} ${value}`}</Typography>
+            );
+          })}
         </Stack>
       </Grid>
       {actionArea ? (
