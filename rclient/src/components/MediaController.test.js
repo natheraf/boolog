@@ -1,0 +1,131 @@
+import * as React from "react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import "@testing-library/jest-dom";
+import { createTheme, ThemeProvider } from "@mui/material";
+
+import { MediaController } from "./MediaController";
+
+jest.mock("../views/CreateBook", () => ({ CreateBook: () => null }));
+
+const theme = createTheme();
+
+const makeApi = () => ({
+  getBook: jest
+    .fn()
+    .mockResolvedValue({ _id: "book-1", title: "Test Book", status: "Reading" }),
+  setBook: jest.fn().mockResolvedValue("book-1"),
+  deleteBook: jest.fn(),
+});
+
+const makeActionArea = (api) => ({
+  api,
+  mediaUniqueIdentifier: ["_id", "xId"],
+  orientation: "horizontal",
+  inLibrary: true,
+});
+
+const makeSelection = (overrides = {}) => ({
+  active: true,
+  selectedIds: new Set(["book-1"]),
+  busy: false,
+  onToggle: jest.fn(),
+  onBulkStatusChange: jest.fn(),
+  onBulkDelete: jest.fn(),
+  ...overrides,
+});
+
+const renderController = async (selection) => {
+  const api = makeApi();
+  const setDataObject = jest.fn();
+  const utils = render(
+    <ThemeProvider theme={theme}>
+      <MediaController
+        dataObject={{
+          _id: "book-1",
+          title: "Test Book",
+          status: "Reading",
+          cover_url: null,
+        }}
+        actionArea={makeActionArea(api)}
+        setDataObject={setDataObject}
+        selection={selection}
+      />
+    </ThemeProvider>
+  );
+  await act(async () => {
+    await Promise.resolve();
+  });
+  return { ...utils, api, setDataObject };
+};
+
+test("normal mode edits a single book through the API", async () => {
+  const { api } = await renderController(undefined);
+
+  expect(
+    screen.queryByRole("checkbox", { name: "Select Test Book" })
+  ).toBeNull();
+  expect(screen.getByRole("button", { name: "Edit" })).toBeEnabled();
+
+  fireEvent.click(screen.getByRole("button", { name: "Paused" }));
+  await act(async () => {
+    await Promise.resolve();
+  });
+
+  expect(api.setBook).toHaveBeenCalledWith(
+    expect.objectContaining({ status: "Paused" }),
+    "_id"
+  );
+});
+
+test("selection mode shows the book checkbox and disables Edit", async () => {
+  await renderController(makeSelection());
+  expect(
+    screen.getByRole("checkbox", { name: "Select Test Book" })
+  ).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Edit" })).toBeDisabled();
+});
+
+test("selection mode moves the whole selection to a status", async () => {
+  const selection = makeSelection();
+  const { api } = await renderController(selection);
+
+  fireEvent.click(screen.getByRole("button", { name: "Paused" }));
+
+  expect(selection.onBulkStatusChange).toHaveBeenCalledWith("Paused");
+  expect(api.setBook).not.toHaveBeenCalled();
+});
+
+test("selection mode delete asks for the bulk confirmation, not the per-book one", async () => {
+  const selection = makeSelection();
+  await renderController(selection);
+
+  fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+
+  expect(selection.onBulkDelete).toHaveBeenCalledTimes(1);
+  expect(screen.queryByText("Deleting from library?")).toBeNull();
+});
+
+test("selection mode disables status and delete with nothing selected", async () => {
+  await renderController(makeSelection({ selectedIds: new Set() }));
+  for (const name of ["Reading", "Paused", "Dropped", "Planning", "Finished"]) {
+    expect(screen.getByRole("button", { name })).toBeDisabled();
+  }
+  expect(screen.getByRole("button", { name: "Delete" })).toBeDisabled();
+});
+
+test("selection mode disables status and delete while busy", async () => {
+  await renderController(makeSelection({ busy: true }));
+  for (const name of ["Reading", "Paused", "Dropped", "Planning", "Finished"]) {
+    expect(screen.getByRole("button", { name })).toBeDisabled();
+  }
+  expect(screen.getByRole("button", { name: "Delete" })).toBeDisabled();
+});
+
+test("the action-bar checkbox toggles the book", async () => {
+  const selection = makeSelection({ selectedIds: new Set() });
+  await renderController(selection);
+
+  fireEvent.click(screen.getByRole("checkbox", { name: "Select Test Book" }));
+
+  expect(selection.onToggle).toHaveBeenCalledWith("book-1");
+});

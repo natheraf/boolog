@@ -10,9 +10,10 @@ import PropTypes from "prop-types";
 import { StyledToggleButtonGroup } from "./StyledToggleButtonGroup";
 
 export const MediaStatus = ({
-  mediaObject,
+  value,
   orientation,
   handleStatusOnChange,
+  disabled,
 }) => {
   const theme = useTheme();
   const greaterThanMid = useMediaQuery(theme.breakpoints.up("md"));
@@ -22,7 +23,7 @@ export const MediaStatus = ({
       <StyledToggleButtonGroup
         orientation={orientation}
         size={greaterThanMid ? "small" : "medium"}
-        value={mediaObject.status}
+        value={value}
         onChange={handleStatusOnChange}
         exclusive
         spacing={greaterThanMid ? 0.5 : 0}
@@ -43,7 +44,11 @@ export const MediaStatus = ({
             title={obj.title}
             placement={orientation === "vertical" ? "left" : "bottom"}
           >
-            <ToggleButton value={obj.value} aria-label={obj.value}>
+            <ToggleButton
+              value={obj.value}
+              aria-label={obj.value}
+              disabled={disabled}
+            >
               <obj.icon />
             </ToggleButton>
           </Tooltip>
@@ -54,6 +59,8 @@ export const MediaStatus = ({
 };
 
 MediaStatus.propTypes = {
-  mediaObject: PropTypes.object.isRequired,
+  value: PropTypes.string,
   orientation: PropTypes.string.isRequired,
+  handleStatusOnChange: PropTypes.func.isRequired,
+  disabled: PropTypes.bool,
 };

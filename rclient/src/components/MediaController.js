@@ -5,7 +5,12 @@ import { useTheme } from "@emotion/react";
 import { MediaStatus } from "./MediaStatus";
 import { MediaEdit } from "./MediaEdit";
 
-export const MediaController = ({ dataObject, actionArea, setDataObject }) => {
+export const MediaController = ({
+  dataObject,
+  actionArea,
+  setDataObject,
+  selection,
+}) => {
   const theme = useTheme();
   const [mediaObject, setMediaObject] = React.useState({ status: null });
   const [openDeleteAlert, setOpenDeleteAlert] = React.useState(false);
@@ -15,13 +20,16 @@ export const MediaController = ({ dataObject, actionArea, setDataObject }) => {
   const handleStatusOnChange = (event, value) => {
     if (value === null) {
       return;
-    } else {
-      mediaObject.status = value;
-      actionArea.api.setBook(mediaObject, "_id").then((id) => {
-        mediaObject._id = id;
-        syncMediaObject();
-      });
     }
+    if (selection?.active) {
+      selection.onBulkStatusChange(value);
+      return;
+    }
+    mediaObject.status = value;
+    actionArea.api.setBook(mediaObject, "_id").then((id) => {
+      mediaObject._id = id;
+      syncMediaObject();
+    });
   };
 
   /**
@@ -87,9 +95,13 @@ export const MediaController = ({ dataObject, actionArea, setDataObject }) => {
         gap={1}
       >
         <MediaStatus
-          mediaObject={mediaObject}
+          value={selection?.active ? null : mediaObject.status}
           handleStatusOnChange={handleStatusOnChange}
           orientation={actionArea.orientation}
+          disabled={
+            Boolean(selection?.active) &&
+            (selection.busy || selection.selectedIds.size === 0)
+          }
         />
         {actionArea.inLibrary ? (
           <MediaEdit
@@ -99,6 +111,9 @@ export const MediaController = ({ dataObject, actionArea, setDataObject }) => {
             openEditor={openEditor}
             setDataObject={setDataObject}
             syncMediaObject={syncMediaObject}
+            selection={selection}
+            bookId={dataObject._id}
+            bookTitle={dataObject.title}
           />
         ) : null}
       </Grid>

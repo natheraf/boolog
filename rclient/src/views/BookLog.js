@@ -191,32 +191,35 @@ export const BookLog = () => {
 
   const handleOpenEpub = (id) => navigate(`/books/${id}`);
 
-  const loadLibrary = () =>
-    getAllBooks()
-      .then((res) =>
-        addUrlsToLocalBooks(res).then((res) => {
-          const obj = {
-            Reading: { items: [], total_items: 0 },
-            Paused: { items: [], total_items: 0 },
-            Planning: { items: [], total_items: 0 },
-            Dropped: { items: [], total_items: 0 },
-            Finished: { items: [], total_items: 0 },
-          };
-          for (const item of res) {
-            obj[item.status].items.push(item);
-          }
-          setShowImportSample(res.length === 0);
-          setLibrary(obj);
-          setIsLoading(false);
-        })
-      )
-      .catch((error) => {
-        console.log(error);
-        addAlert(
-          "Unable to get library data. Please contact support@ericma.net",
-          "error"
-        );
-      });
+  const loadLibrary = React.useCallback(
+    () =>
+      getAllBooks()
+        .then((res) =>
+          addUrlsToLocalBooks(res).then((res) => {
+            const obj = {
+              Reading: { items: [], total_items: 0 },
+              Paused: { items: [], total_items: 0 },
+              Planning: { items: [], total_items: 0 },
+              Dropped: { items: [], total_items: 0 },
+              Finished: { items: [], total_items: 0 },
+            };
+            for (const item of res) {
+              obj[item.status].items.push(item);
+            }
+            setShowImportSample(res.length === 0);
+            setLibrary(obj);
+            setIsLoading(false);
+          })
+        )
+        .catch((error) => {
+          console.log(error);
+          addAlert(
+            "Unable to get library data. Please contact support@ericma.net",
+            "error"
+          );
+        }),
+    [addAlert]
+  );
 
   const actionArea = {
     api: indexedDBBooksInterface,
@@ -288,15 +291,18 @@ export const BookLog = () => {
     [sortedLibrary]
   );
 
-  const handleBulkStatusChange = (status) => {
-    setBulkBusy(true);
-    bulkSetStatus([...selectedIds], status, indexedDBBooksInterface)
-      .catch((error) => console.log(error))
-      .finally(() => {
-        setBulkBusy(false);
-        loadLibrary();
-      });
-  };
+  const handleBulkStatusChange = React.useCallback(
+    (status) => {
+      setBulkBusy(true);
+      bulkSetStatus([...selectedIds], status, indexedDBBooksInterface)
+        .catch((error) => console.log(error))
+        .finally(() => {
+          setBulkBusy(false);
+          loadLibrary();
+        });
+    },
+    [selectedIds, loadLibrary]
+  );
 
   const handleBulkDelete = () => {
     setBulkBusy(true);
