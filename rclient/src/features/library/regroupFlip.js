@@ -70,6 +70,9 @@ export const computeFlipDeltas = (prevSnap, nextSnap) => {
 };
 
 const readSnapshot = (container) => {
+  // Document coordinates keep deltas invariant to scrolling between snapshots.
+  const scrollX = window.scrollX;
+  const scrollY = window.scrollY;
   const sectionEls = container.querySelectorAll(":scope > .MuiAccordion-root");
   const tiles = new Map();
   const tileSection = new Map();
@@ -77,8 +80,8 @@ const readSnapshot = (container) => {
   sectionEls.forEach((section, index) => {
     const sectionRect = section.getBoundingClientRect();
     sections.push({
-      top: sectionRect.top,
-      left: sectionRect.left,
+      top: sectionRect.top + scrollY,
+      left: sectionRect.left + scrollX,
       width: sectionRect.width,
       height: sectionRect.height,
     });
@@ -86,8 +89,8 @@ const readSnapshot = (container) => {
       const tileRect = el.getBoundingClientRect();
       const key = el.dataset.flipId;
       tiles.set(key, {
-        top: tileRect.top,
-        left: tileRect.left,
+        top: tileRect.top + scrollY,
+        left: tileRect.left + scrollX,
         width: tileRect.width,
         height: tileRect.height,
       });
@@ -118,6 +121,7 @@ export const useRegroupFlip = ({
   const theme = useTheme();
   const prevLibraryRef = React.useRef(null);
   const prevSnapRef = React.useRef(null);
+  const prevExpandedRef = React.useRef(expanded);
 
   const movedKeys = React.useMemo(
     () => computeMovedKeys(prevLibraryRef.current, library),
@@ -133,7 +137,10 @@ export const useRegroupFlip = ({
     const prevSnap = prevSnapRef.current;
     prevSnapRef.current = nextSnap;
     prevLibraryRef.current = library;
-    if (prevSnap === null) {
+    // Collapse owns expand/collapse motion; refresh the snapshot, don't animate.
+    const expandedChanged = prevExpandedRef.current !== expanded;
+    prevExpandedRef.current = expanded;
+    if (prevSnap === null || expandedChanged) {
       return;
     }
     const duration = FLIP_DURATION_MS * theme.transitions.reduceMotion;
