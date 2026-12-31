@@ -2,11 +2,12 @@ require("dotenv").config({ path: __dirname + "/../../.env" });
 const bcrypt = require("bcryptjs");
 const nodemailer = require("nodemailer");
 const config = require("../config/email.config.js");
+const { appPathPrefix } = require("../config/appPath.config.js");
 const { generateRandomCode } = require("./utils.js");
 
 const emailAuthenticationCheck = (req) =>
   new Promise((resolve, reject) => {
-    const link = `${req.header("Origin")}${process.env.COOKIE_PATH || "/"}login/passwordless`;
+    const link = `${req.header("Origin")}${appPathPrefix()}login/passwordless`;
     const code = generateRandomCode(64);
     const codeId = generateRandomCode(64);
     const transporter = nodemailer.createTransport({
