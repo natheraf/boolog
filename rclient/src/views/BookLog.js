@@ -77,6 +77,7 @@ export const BookLog = () => {
   const [importingProgress, setImportingProgress] = React.useState({});
   const [importingSubtext, setImportingSubtext] = React.useState(new Set());
   const [showImportSample, setShowImportSample] = React.useState(false);
+  const [selectionActive, setSelectionActive] = React.useState(false);
 
   const keysData = [
     { key: "title", label: "", variant: "h5" },
@@ -345,6 +346,8 @@ export const BookLog = () => {
       <CollapsibleFab
         setOpenEditor={setOpenEditor}
         setIsImporting={setIsImporting}
+        selectionActive={selectionActive}
+        onToggleSelection={() => setSelectionActive((prev) => !prev)}
       />
       <CreateBook
         open={openEditor}

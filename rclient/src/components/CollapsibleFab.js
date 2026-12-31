@@ -2,18 +2,21 @@ import * as React from "react";
 import { Fab, Slide, Stack, Tooltip } from "@mui/material";
 import AddIcon from "@mui/icons-material/Add";
 import EditIcon from "@mui/icons-material/Edit";
-import SearchIcon from "@mui/icons-material/Search";
+import ChecklistIcon from "@mui/icons-material/Checklist";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
-import { useNavigate } from "react-router-dom";
 import { useTheme } from "@emotion/react";
 import FileUploadIcon from "@mui/icons-material/FileUpload";
 import { addBookFromEpub } from "../api/IndexedDB/Books";
 
-export const CollapsibleFab = ({ setOpenEditor, setIsImporting }) => {
+export const CollapsibleFab = ({
+  setOpenEditor,
+  setIsImporting,
+  selectionActive,
+  onToggleSelection,
+}) => {
   const theme = useTheme();
   const [openButtons, setOpenButtons] = React.useState(false);
   const containerRef = React.useRef(null);
-  const navigate = useNavigate();
   const inputFile = React.useRef(null);
   const handleFileChange = (event) => {
     if (event.target.files && event.target.files.length > 0) {
@@ -29,18 +32,21 @@ export const CollapsibleFab = ({ setOpenEditor, setIsImporting }) => {
 
   const icons = [
     {
+      id: "create-new",
       label: "Create New",
       color: "secondary",
       icon: <EditIcon />,
       onClick: () => setOpenEditor(true),
     },
     {
-      label: "Search",
+      id: "multi-select",
+      label: selectionActive ? "Done Selecting" : "Select Multiple",
       color: "secondary",
-      icon: <SearchIcon />,
-      onClick: () => navigate("/books/search"),
+      icon: <ChecklistIcon />,
+      onClick: onToggleSelection,
     },
     {
+      id: "import-epub",
       label: "Import EPUB",
       color: "secondary",
       icon: <FileUploadIcon />,
@@ -64,7 +70,7 @@ export const CollapsibleFab = ({ setOpenEditor, setIsImporting }) => {
             <Slide
               in={openButtons}
               direction="up"
-              key={obj.label}
+              key={obj.id}
               timeout={
                 200 * (icons.length - index) * theme.transitions.reduceMotion
               }
