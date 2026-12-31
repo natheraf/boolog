@@ -92,7 +92,11 @@ export const SelectionBar = ({
             Clear
           </Button>
           <Box
-            sx={{ width: 1, height: 30, bgcolor: "divider", mx: 1 }}
+            sx={{
+              borderLeft: (theme) => `1px solid ${theme.palette.divider}`,
+              height: 30,
+              mx: 1,
+            }}
             aria-hidden="true"
           />
           <ToggleButtonGroup

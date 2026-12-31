@@ -46,12 +46,19 @@ export const TileCard = ({ data, keysData, actionArea, selection }) => {
   React.useEffect(() => clearLongPress, []);
 
   const handleTouchStart = (event) => {
+    longPressFired.current = false;
     if (selection === undefined || selection.active) {
+      return;
+    }
+    if (
+      event.target.closest(
+        "button, a, input, select, textarea, [role='button']"
+      )
+    ) {
       return;
     }
     const touch = event.touches[0];
     touchStartPoint.current = { x: touch.clientX, y: touch.clientY };
-    longPressFired.current = false;
     clearLongPress();
     longPressTimer.current = setTimeout(() => {
       longPressFired.current = true;

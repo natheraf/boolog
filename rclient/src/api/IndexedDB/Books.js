@@ -391,6 +391,9 @@ const deleteBookHelper = (db, obj, uid, localOnly) =>
     }
     request.onsuccess = (event) => {
       const data = event.target.result;
+      if (data === undefined) {
+        return resolve();
+      }
       deleteFile(data.fileId).then(() =>
         deleteAllEpubDataOfKey({ entryId: data._id }).then(() => {
           const transaction = db.transaction(shelvesObjectStore, "readwrite");
