@@ -156,6 +156,82 @@ ${COVER_META}`
   expect(result.metadata.common.title.value).toBe("Untitled");
 });
 
+test("an EPUB 3 nav document provides chapter labels and toc", () => {
+  const epubObject = {
+    opf: parseDoc(`<?xml version="1.0" encoding="utf-8"?>
+<package xmlns="http://www.idpf.org/2007/opf" xmlns:dc="http://purl.org/dc/elements/1.1/" unique-identifier="bookid">
+ <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
+  <dc:title>Nav Title</dc:title>
+  <dc:identifier id="bookid">urn:uuid:nav</dc:identifier>
+ </metadata>
+ <manifest>
+  <item id="c1" href="chapter1.xhtml" media-type="application/xhtml+xml"/>
+  <item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>
+ </manifest>
+ <spine><itemref idref="c1"/></spine>
+</package>`),
+    html: {
+      "chapter1.xhtml":
+        '<html><body><h1>One</h1><p>worda wordb</p></body></html>',
+      "nav.xhtml":
+        '<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops"><body><nav epub:type="toc"><ol><li><a href="chapter1.xhtml">Chapter One</a></li></ol></nav></body></html>',
+    },
+    images: {},
+    css: {},
+  };
+  const result = processEpub(epubObject);
+  expect(result.toc).toEqual([
+    { src: "chapter1.xhtml", label: "Chapter One", playOrder: null },
+  ]);
+  expect(result.spine[0].label).toBe("Chapter One");
+});
+
+test("nav links with OEBPS-prefixed hrefs resolve to spine chapters", () => {
+  const epubObject = {
+    opf: parseDoc(`<?xml version="1.0" encoding="utf-8"?>
+<package xmlns="http://www.idpf.org/2007/opf" xmlns:dc="http://purl.org/dc/elements/1.1/" unique-identifier="bookid">
+ <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
+  <dc:title>Oebps Title</dc:title>
+  <dc:identifier id="bookid">urn:uuid:oebps</dc:identifier>
+ </metadata>
+ <manifest>
+  <item id="c1" href="OEBPS/chapter1.xhtml" media-type="application/xhtml+xml"/>
+  <item id="nav" href="OEBPS/nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>
+ </manifest>
+ <spine><itemref idref="c1"/></spine>
+</package>`),
+    html: {
+      "chapter1.xhtml":
+        '<html><body><h1>One</h1><p>worda wordb</p></body></html>',
+      "nav.xhtml":
+        '<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops"><body><nav epub:type="toc"><ol><li><a href="OEBPS/chapter1.xhtml#top">Chapter One</a></li></ol></nav></body></html>',
+    },
+    images: {},
+    css: {},
+  };
+  const result = processEpub(epubObject);
+  expect(result.toc).toEqual([
+    { src: "chapter1.xhtml", label: "Chapter One", playOrder: null },
+  ]);
+  expect(result.spine[0].label).toBe("Chapter One");
+});
+
+test("a chapter that fails to parse is skipped, not fatal", () => {
+  const epubObject = {
+    opf: parseDoc(packageDoc(
+      "bookid",
+      `  <dc:title>Bad Chapter</dc:title>
+  <dc:identifier id="bookid">urn:uuid:bc</dc:identifier>
+${COVER_META}`
+    )),
+    html: { "chapter1.xhtml": "<html><body><h1>unclosed</p></body></html>" },
+    images: {},
+    css: {},
+  };
+  const result = processEpub(epubObject);
+  expect(result.spine).toEqual([]);
+});
+
 test("multiple dc:title elements fall back to Untitled", () => {
   const result = run(
     "bookid",
