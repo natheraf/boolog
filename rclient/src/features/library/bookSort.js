@@ -1,3 +1,5 @@
+import { coercePublishYear } from "./publishYear";
+
 export const DEFAULT_BOOK_SORT = { by: "dateAdded", direction: "asc" };
 
 export const defaultShelfSorts = (statuses) =>
@@ -12,10 +14,7 @@ const getTitle = (book) => book.title ?? "";
 const getAuthor = (book) =>
   Array.isArray(book.authors) ? (book.authors[0] ?? "") : (book.authors ?? "");
 
-const getPublishYear = (book) => {
-  const year = parseInt(book.publish_year, 10);
-  return Number.isFinite(year) ? year : 0;
-};
+const getPublishYear = (book) => coercePublishYear(book.publish_year) ?? 0;
 
 const dateComparator = (dir, keys) => (a, b) => {
   for (const get of keys) {

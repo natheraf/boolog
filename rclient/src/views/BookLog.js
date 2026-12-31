@@ -1,4 +1,5 @@
 import * as React from "react";
+import { useNavigate } from "react-router-dom";
 import {
   addBookFromEpub,
   addUrlsToLocalBooks,
@@ -11,7 +12,6 @@ import {
   AccordionDetails,
   AccordionSummary,
   Box,
-  Button,
   Checkbox,
   Collapse,
   Fade,
@@ -28,24 +28,15 @@ import PauseIcon from "@mui/icons-material/Pause";
 import StopIcon from "@mui/icons-material/Stop";
 import PlaylistAddIcon from "@mui/icons-material/PlaylistAdd";
 import DoneIcon from "@mui/icons-material/Done";
-import ChecklistIcon from "@mui/icons-material/Checklist";
 import { useTheme } from "@emotion/react";
 import { CollapsibleFab } from "../components/CollapsibleFab";
 import { CreateBook } from "./CreateBook";
 import { AlertsContext } from "../context/Alerts";
-import { getFile } from "../api/IndexedDB/Files";
-import {
-  getEpubDataWithDefault,
-  getEpubDataWithDefaultInDotNotation,
-} from "../api/IndexedDB/epubData";
-import { getDefaultDisplayOptions, getDefaultFormatting } from "../api/Local";
 import { Loading } from "../features/loading/Loading";
 import {
   getFilenameFromContentDisposition,
   handleSimpleRequest,
 } from "../api/Axios";
-import { EpubReaderV2 } from "../features/epub/components/EpubReaderV2";
-import { attachEndPage } from "../features/epub/endPage";
 import { LibrarySort } from "../features/library/LibrarySort";
 import {
   defaultShelfSorts,
@@ -58,6 +49,7 @@ import { goToAppPath } from "../utils/navigationUtils";
 
 export const BookLog = () => {
   const addAlert = React.useContext(AlertsContext).addAlert;
+  const navigate = useNavigate();
   const theme = useTheme();
   const [library, setLibrary] = React.useState({
     Reading: { items: [], total_items: 0 },
@@ -78,8 +70,6 @@ export const BookLog = () => {
           Finished: { defaultExpanded: true },
         }
   );
-  const [openEpubReader, setOpenEpubReader] = React.useState(false);
-  const [epub, setEpub] = React.useState(null);
   const [shelfSorts, setShelfSorts] = React.useState(() => {
     const storedShelfSorts = localStorage.getItem("BookLogShelfSortSettings");
     return storedShelfSorts !== null
@@ -200,42 +190,7 @@ export const BookLog = () => {
     );
   };
 
-  const handleOpenEpub = (id, fileId) =>
-    getFile(fileId).then((data) => {
-      if (!data) {
-        return addAlert("File not found", "error");
-      }
-      const defaultFormatting = getDefaultFormatting(theme);
-      const defaultDisplayOptions = getDefaultDisplayOptions();
-      getEpubDataWithDefault({
-        key: "epubGlobalDisplayOptions",
-        displayOptions: defaultDisplayOptions,
-      }).then((globalDisplayOptions) => {
-        getEpubDataWithDefault({
-          key: "epubGlobalFormatting",
-          formatting: defaultFormatting,
-        }).then((globalFormatting) => {
-          getEpubDataWithDefaultInDotNotation(id, {
-            key: id,
-            progress: { spine: 0, part: 0 },
-            notes: {},
-            memos: {},
-          }).then((res) => {
-            data.epubObject = attachEndPage(
-              Object.assign(data.epubObject, res, {
-                formatting: globalFormatting.formatting,
-                displayOptions: {
-                  ...defaultDisplayOptions,
-                  ...globalDisplayOptions.displayOptions,
-                },
-              })
-            );
-            setOpenEpubReader(Boolean(data.epubObject));
-            setEpub({ object: data.epubObject, entryId: id });
-          });
-        });
-      });
-    });
+  const handleOpenEpub = (id) => navigate(`/books/${id}`);
 
   const loadLibrary = () =>
     getAllBooks()
@@ -470,6 +425,8 @@ export const BookLog = () => {
       <CollapsibleFab
         setOpenEditor={setOpenEditor}
         setIsImporting={setIsImporting}
+        selectionActive={selectionActive}
+        onToggleSelection={selectionActive ? deactivate : () => activate()}
       />
       <CreateBook
         open={openEditor}
@@ -477,150 +434,131 @@ export const BookLog = () => {
         setDataObject={() => {}}
         syncMediaObject={() => window.location.reload()}
       />
-      {epub && openEpubReader ? (
-        <EpubReaderV2
-          setOpenEpubReader={setOpenEpubReader}
-          epubObject={epub.object}
-          key={epub.entryId}
-        />
-      ) : (
-        <>
-          <Stack
-            onDrop={handleDrop}
-            onDragOver={handleDragOver}
-            sx={{ pb: selectionActive ? 9 : 0 }}
-          >
-            <Stack direction="row" justifyContent="flex-end" sx={{ px: 1, pt: 1 }}>
-              <Button
-                onClick={selectionActive ? deactivate : () => activate()}
-                startIcon={<ChecklistIcon />}
-                aria-pressed={selectionActive}
+      <Stack
+        onDrop={handleDrop}
+        onDragOver={handleDragOver}
+        sx={{ pb: selectionActive ? 9 : 0 }}
+      >
+        {showImportSample ? (
+          <Fade timeout={2000} in={true}>
+            <Typography
+              sx={{
+                alignSelf: "center",
+                padding: 1,
+                color: theme.palette.primary.main,
+                cursor: "pointer",
+              }}
+              onClick={importSampleBook}
+            >
+              Start with a sample book
+            </Typography>
+          </Fade>
+        ) : null}
+        {statuses.map((obj, index) => {
+          const sectionIds = sortedLibrary[obj.status].items.map(
+            (item) => item._id
+          );
+          const selectedInSection = sectionIds.filter((id) =>
+            selectedIds.has(id)
+          );
+          return (
+            <Slide
+              key={obj.status}
+              timeout={(100 * index + 300) * theme.transitions.reduceMotion}
+              in={true}
+            >
+              <Accordion
+                expanded={expanded[obj.status]}
+                slots={{ transition: Collapse }}
+                slotProps={{
+                  transition: { timeout: 400 * theme.transitions.reduceMotion },
+                }}
+                onChange={(_event, isExpanded) => {
+                  setExpanded((prev) => ({
+                    ...prev,
+                    [obj.status]: isExpanded,
+                  }));
+                }}
               >
-                {selectionActive ? "Done" : "Select"}
-              </Button>
-            </Stack>
-            {showImportSample ? (
-              <Fade timeout={2000} in={true}>
-                <Typography
-                  sx={{
-                    alignSelf: "center",
-                    padding: 1,
-                    color: theme.palette.primary.main,
-                    cursor: "pointer",
-                  }}
-                  onClick={importSampleBook}
+                <AccordionSummary
+                  aria-controls={obj.label}
+                  expandIcon={<ExpandMoreIcon />}
                 >
-                  Start with a sample book
-                </Typography>
-              </Fade>
-            ) : null}
-            {statuses.map((obj, index) => {
-              const sectionIds = sortedLibrary[obj.status].items.map(
-                (item) => item._id
-              );
-              const selectedInSection = sectionIds.filter((id) =>
-                selectedIds.has(id)
-              );
-              return (
-                <Slide
-                  key={obj.status}
-                  timeout={(100 * index + 300) * theme.transitions.reduceMotion}
-                  in={true}
-                >
-                  <Accordion
-                    expanded={expanded[obj.status]}
-                    slots={{ transition: Collapse }}
-                    slotProps={{
-                      transition: { timeout: 400 * theme.transitions.reduceMotion },
-                    }}
-                    onChange={(_event, isExpanded) => {
-                      setExpanded((prev) => ({
-                        ...prev,
-                        [obj.status]: isExpanded,
-                      }));
-                    }}
+                  <Stack
+                    direction="row"
+                    alignItems={"center"}
+                    sx={{ width: "100%" }}
                   >
-                    <AccordionSummary
-                      aria-controls={obj.label}
-                      expandIcon={<ExpandMoreIcon />}
-                    >
+                    <Stack direction="row" spacing={2} alignItems={"center"}>
+                      {obj.labelIcon}
+                      <Typography variant="h5">{obj.label}</Typography>
+                      {selectionActive ? (
+                        <Checkbox
+                          inputProps={{
+                            "aria-label": `Select all in ${obj.label}`,
+                          }}
+                          checked={
+                            sectionIds.length > 0 &&
+                            selectedInSection.length === sectionIds.length
+                          }
+                          indeterminate={
+                            selectedInSection.length > 0 &&
+                            selectedInSection.length < sectionIds.length
+                          }
+                          disabled={sectionIds.length === 0}
+                          onClick={(event) => event.stopPropagation()}
+                          onKeyDown={(event) => event.stopPropagation()}
+                          onChange={() => selectSection(sectionIds)}
+                        />
+                      ) : null}
+                    </Stack>
+                    {expanded[obj.status] ? (
                       <Stack
                         direction="row"
-                        alignItems={"center"}
-                        sx={{ width: "100%" }}
+                        spacing={1}
+                        alignItems="center"
+                        sx={{ ml: "auto" }}
+                        onClick={(event) => event.stopPropagation()}
                       >
-                        <Stack direction="row" spacing={2} alignItems={"center"}>
-                          {obj.labelIcon}
-                          <Typography variant="h5">{obj.label}</Typography>
-                          {selectionActive ? (
-                            <Checkbox
-                              inputProps={{
-                                "aria-label": `Select all in ${obj.label}`,
-                              }}
-                              checked={
-                                sectionIds.length > 0 &&
-                                selectedInSection.length === sectionIds.length
-                              }
-                              indeterminate={
-                                selectedInSection.length > 0 &&
-                                selectedInSection.length < sectionIds.length
-                              }
-                              disabled={sectionIds.length === 0}
-                              onClick={(event) => event.stopPropagation()}
-                              onKeyDown={(event) => event.stopPropagation()}
-                              onChange={() => selectSection(sectionIds)}
-                            />
-                          ) : null}
-                        </Stack>
-                        {expanded[obj.status] ? (
-                          <Stack
-                            direction="row"
-                            spacing={1}
-                            alignItems="center"
-                            sx={{ ml: "auto" }}
-                            onClick={(event) => event.stopPropagation()}
-                          >
-                            <Typography>Sort by:</Typography>
-                            <LibrarySort
-                              sort={shelfSorts[obj.status]}
-                              setSort={(newSort) =>
-                                handleShelfSortChange(obj.status, newSort)
-                              }
-                            />
-                          </Stack>
-                        ) : null}
-                      </Stack>
-                    </AccordionSummary>
-                    <AccordionDetails>
-                      <Paper elevation={0} sx={{ p: 2 }}>
-                        <Tiles
-                          objectArray={sortedLibrary[obj.status]}
-                          keysData={keysData}
-                          actionArea={actionArea}
-                          selection={tilesSelection}
+                        <Typography>Sort by:</Typography>
+                        <LibrarySort
+                          sort={shelfSorts[obj.status]}
+                          setSort={(newSort) =>
+                            handleShelfSortChange(obj.status, newSort)
+                          }
                         />
-                      </Paper>
-                    </AccordionDetails>
-                  </Accordion>
-                </Slide>
-              );
-            })}
-          </Stack>
-          {selectionActive ? (
-            <SelectionBar
-              selectedCount={selectedIds.size}
-              totalCount={allBookIds.length}
-              statuses={statuses}
-              onSelectAll={() => selectAll(allBookIds)}
-              onInvert={() => invert(allBookIds)}
-              onClear={clear}
-              onStatusChange={handleBulkStatusChange}
-              onDelete={handleBulkDelete}
-              busy={bulkBusy}
-            />
-          ) : null}
-        </>
-      )}
+                      </Stack>
+                    ) : null}
+                  </Stack>
+                </AccordionSummary>
+                <AccordionDetails>
+                  <Paper elevation={0} sx={{ p: 2 }}>
+                    <Tiles
+                      objectArray={sortedLibrary[obj.status]}
+                      keysData={keysData}
+                      actionArea={actionArea}
+                      selection={tilesSelection}
+                    />
+                  </Paper>
+                </AccordionDetails>
+              </Accordion>
+            </Slide>
+          );
+        })}
+      </Stack>
+      {selectionActive ? (
+        <SelectionBar
+          selectedCount={selectedIds.size}
+          totalCount={allBookIds.length}
+          statuses={statuses}
+          onSelectAll={() => selectAll(allBookIds)}
+          onInvert={() => invert(allBookIds)}
+          onClear={clear}
+          onStatusChange={handleBulkStatusChange}
+          onDelete={handleBulkDelete}
+          busy={bulkBusy}
+        />
+      ) : null}
     </>
   );
 };

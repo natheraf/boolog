@@ -8,6 +8,7 @@ import { createTheme, CssBaseline, ThemeProvider } from "@mui/material";
 import { Header } from "./components/Header";
 import { Home } from "./views/Home";
 import { BookLog } from "./views/BookLog";
+import { BookReader } from "./views/BookReader";
 import { Passwordless } from "./views/login/Passwordless";
 import { Wrappers } from "./context/Wrappers";
 import { VerifyEmailDirections } from "./views/login/VerifyEmailDirections";
@@ -124,6 +125,7 @@ function App() {
                 <Route path="books">
                   <Route path="" element={<BookLog />} />
                   <Route path="search" element={<SearchBook />} />
+                  <Route path=":bookId" element={<BookReader />} />
                 </Route>
                 <Route path="*" element={<h1>Wrong path</h1>} />
               </Routes>

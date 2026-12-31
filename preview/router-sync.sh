@@ -5,9 +5,10 @@ DIR="$HOME/actions-runner/boolog-previews"
 ROUTER=boolog-preview-router
 ORIGIN="${1:-}"
 
+source "$(dirname "${BASH_SOURCE[0]}")/root-lock.sh"
+
 mkdir -p "$DIR/www" "$DIR/conf"
-exec 9>"$DIR/.sync.lock"
-flock 9
+root_lock_acquire
 
 tmpdir=$(mktemp -d)
 trap 'rm -rf "$tmpdir"' EXIT

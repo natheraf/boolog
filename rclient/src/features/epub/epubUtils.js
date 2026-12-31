@@ -176,6 +176,9 @@ export const processEpub = (epubObject) => {
       }
     }
     const body = page.querySelector("body") ?? page.querySelector("section");
+    if (body === null) {
+      continue;
+    }
     const pageContent = document.createElement("div");
     pageContent.id = "inner-content";
     pageContent.innerHTML = body.innerHTML;
@@ -195,7 +198,9 @@ export const processEpub = (epubObject) => {
   const navMap = new Map(); // content -> nav label / chapter name
   const toc = [];
   if (Array.isArray(tocRef.navMap?.navPoint) === false) {
-    tocRef.navMap.navPoint = [tocRef.navMap.navPoint];
+    tocRef.navMap = tocRef.navMap ?? {};
+    tocRef.navMap.navPoint =
+      tocRef.navMap.navPoint === undefined ? [] : [tocRef.navMap.navPoint];
   }
   const navPoints =
     tocRef.navMap?.navPoint?.sort(
@@ -220,6 +225,38 @@ export const processEpub = (epubObject) => {
   }
   if (toc[0]?.playOrder !== null) {
     toc.sort((a, b) => a.playOrder - b.playOrder);
+  }
+  if (toc.length === 0) {
+    const manifestItems = Array.isArray(manifestRef)
+      ? manifestRef
+      : [manifestRef];
+    const navItem = manifestItems.find((item) =>
+      item?.["@_properties"]?.split(" ").includes("nav")
+    );
+    const navHref = navItem?.["@_href"];
+    const navPath = navHref?.toUpperCase().startsWith("OEBPS/")
+      ? navHref.substring(6)
+      : navHref;
+    const navHtml = navPath
+      ? getEpubValueFromPath(epubObject.html, navPath)
+      : null;
+    if (navHtml) {
+      const parser = new DOMParser();
+      const navDoc = parser.parseFromString(navHtml, "text/html");
+      for (const link of navDoc.querySelectorAll("nav a[href]")) {
+        const href = link.getAttribute("href");
+        const path = href.toUpperCase().startsWith("OEBPS/")
+          ? href.substring(6)
+          : href;
+        const src =
+          path.indexOf("#") === -1
+            ? path
+            : path.substring(0, path.indexOf("#"));
+        const label = link.textContent?.trim() ?? "error: no chapter name";
+        navMap.set(src, label);
+        toc.push({ src, label, playOrder: null });
+      }
+    }
   }
 
   let wordCountAccumulator = 0;
@@ -283,6 +320,9 @@ export const processEpub = (epubObject) => {
   }
 
   const forceValueAsArray = (obj, key) => {
+    if (obj[key] === undefined) {
+      return [];
+    }
     return Array.isArray(obj[key]) === false ? [obj[key]] : obj[key];
   };
   const metadata = {};
@@ -347,7 +387,12 @@ export const processEpub = (epubObject) => {
     metadata.ncx[key] = obj["@_content"];
   }
   metadata.common = {
-    title: { value: metadata.ncx.title ?? metadata.title?.value ?? "Untitled" },
+    title: {
+      value:
+        [metadata.ncx.title, metadata.title?.value].find(
+          (value) => typeof value === "string" && value.trim() !== ""
+        ) ?? "Untitled",
+    },
     author: { value: tocRef.docAuthor?.text },
     words: { value: wordCountAccumulator },
     cover: {
@@ -359,20 +404,31 @@ export const processEpub = (epubObject) => {
     uId: {
       value:
         metadata.identifier?.value ??
-        metadata.identifier?.[contentRef["@_unique-identifier"]].value ??
+        metadata.identifier?.[contentRef["@_unique-identifier"]]?.value ??
         metadata.identifier?.noId?.[0] ??
         null,
     },
     authors: { value: [] },
   };
+  let creatorSeq = 0;
   const addAllCreators = (obj) => {
-    if (obj.hasOwnProperty("value") && obj.hasOwnProperty("role")) {
-      metadata.common.authors.value[(obj["display-seq"] ?? 1) - 1] = obj.value;
-      metadata.common[getRelatorsLabelFromIdentifier(obj.role)] = obj;
-    }
-    for (const value of Object.values(obj)) {
-      if (typeof value === "object") {
-        addAllCreators(value);
+    const value =
+      typeof obj === "string"
+        ? obj
+        : obj.hasOwnProperty("value")
+          ? obj.value
+          : obj["#text"];
+    if (typeof value === "string" && value.trim() !== "") {
+      const parsedSeq = Number.parseInt(obj["display-seq"], 10) - 1;
+      const seq = Number.isFinite(parsedSeq) ? parsedSeq : creatorSeq;
+      metadata.common.authors.value[seq] = value;
+      creatorSeq = Math.max(creatorSeq, seq + 1);
+      if (typeof obj === "object" && obj.hasOwnProperty("role")) {
+        metadata.common[getRelatorsLabelFromIdentifier(obj.role)] = obj;
+      }
+    } else if (typeof obj === "object") {
+      for (const child of Object.values(obj)) {
+        addAllCreators(child);
       }
     }
   };

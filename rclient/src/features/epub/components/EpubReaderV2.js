@@ -1,22 +1,22 @@
 import * as React from "react";
-import { Box, CircularProgress, Dialog, Stack } from "@mui/material";
+import { Box, CircularProgress, Stack } from "@mui/material";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { HeaderV2 } from "./HeaderV2";
-import { DialogSlideUpTransition } from "../../CustomComponents";
 import PropTypes from "prop-types";
 import { updateEpubDataInDotNotation } from "../../../api/IndexedDB/epubData";
 import { ViewRenderer } from "./ViewRenderer";
 import { loadImages } from "../epubUtils";
-import { useTheme } from "@emotion/react";
 import { AnnotatorV2 } from "./AnnotatorV2";
 import { waitForElement } from "../domUtils";
 import { EpubProvider } from "./context/EpubProvider";
 import { SearchIterator } from "./SearchIterator";
 import { ShortcutsDialog } from "./ShortcutsDialog";
+import { parsePositionFromSearchParams } from "../positionUrl";
 
-export const EpubReaderV2 = ({ epubObject, setOpenEpubReader }) => {
+export const EpubReaderV2 = ({ epubObject }) => {
   return (
     <EpubProvider>
-      <Reader epubObject={epubObject} setOpenEpubReader={setOpenEpubReader} />
+      <Reader epubObject={epubObject} />
     </EpubProvider>
   );
 };
@@ -26,20 +26,24 @@ export const EpubReaderV2 = ({ epubObject, setOpenEpubReader }) => {
  * @param {*} param0
  * @returns
  */
-const Reader = ({ epubObject, setOpenEpubReader }) => {
-  const theme = useTheme();
+const Reader = ({ epubObject }) => {
+  const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const spine = epubObject.spine;
   const timeOutToSetProgress = React.useRef(null);
-  const [progress, setProgress] = React.useState({
-    spine: epubObject.progress.spine,
-    part: epubObject.progress.part,
+  const [progress, setProgress] = React.useState(() => {
+    const urlPosition = parsePositionFromSearchParams(
+      searchParams,
+      spine.length
+    );
+    return (
+      urlPosition ?? {
+        spine: epubObject.progress.spine,
+        part: epubObject.progress.part,
+      }
+    );
   });
-  const [history, setHistory] = React.useState([
-    {
-      spine: epubObject.progress.spine,
-      part: epubObject.progress.part,
-    },
-  ]);
+  const [history, setHistory] = React.useState(() => [progress]);
   const [historyIndex, setHistoryIndex] = React.useState(0);
   const [displayOptions, setDisplayOptions] = React.useState(
     epubObject.displayOptions
@@ -60,10 +64,10 @@ const Reader = ({ epubObject, setOpenEpubReader }) => {
   const [shortcutsDialogIsOpen, setShortcutsDialogIsOpen] =
     React.useState(false);
 
-  console.log(epubObject);
-  const handleClose = () => {
-    setOpenEpubReader(false);
-  };
+  const handleClose = React.useCallback(
+    () => navigate("/books", { replace: true }),
+    [navigate]
+  );
 
   const handleHistoryChange = (
     spine,
@@ -97,7 +101,6 @@ const Reader = ({ epubObject, setOpenEpubReader }) => {
     isHistoryEntry = false,
     doNotAddToHistory = false
   ) => {
-    console.log(spineProgress, partProgress);
     spineProgress = Math.min(Math.max(0, spineProgress), spine.length - 1);
     epubObject.progress.spine = spineProgress;
     epubObject.progress.part = partProgress;
@@ -152,7 +155,21 @@ const Reader = ({ epubObject, setOpenEpubReader }) => {
   }, []);
 
   React.useEffect(() => {
+    setSearchParams(
+      { spine: String(progress.spine), part: String(progress.part) },
+      { replace: true }
+    );
+  }, [progress, setSearchParams]);
+
+  React.useEffect(() => {
     const handleOnKeyDown = (event) => {
+      if (event.key === "Escape") {
+        if (event.which === 229) {
+          return;
+        }
+        handleClose();
+        return;
+      }
       if (["INPUT", "TEXTAREA"].includes(document.activeElement?.tagName)) {
         return;
       }
@@ -166,14 +183,17 @@ const Reader = ({ epubObject, setOpenEpubReader }) => {
     };
     document.addEventListener("keydown", handleOnKeyDown);
     return () => document.removeEventListener("keydown", handleOnKeyDown);
-  }, []);
+  }, [handleClose]);
 
   return (
-    <Dialog
-      fullScreen
-      open={true}
-      onClose={handleClose}
-      TransitionComponent={DialogSlideUpTransition}
+    <Box
+      id="epub-reader"
+      sx={{
+        position: "fixed",
+        inset: 0,
+        zIndex: (theme) => theme.zIndex.modal,
+        bgcolor: "background.default",
+      }}
     >
       {displayOptions.view && (
         <Box
@@ -267,16 +287,14 @@ const Reader = ({ epubObject, setOpenEpubReader }) => {
           />
         </Box>
       )}
-    </Dialog>
+    </Box>
   );
 };
 
 EpubReaderV2.propTypes = {
   epubObject: PropTypes.object.isRequired,
-  setOpenEpubReader: PropTypes.func.isRequired,
 };
 
 Reader.propTypes = {
   epubObject: PropTypes.object.isRequired,
-  setOpenEpubReader: PropTypes.func.isRequired,
 };
