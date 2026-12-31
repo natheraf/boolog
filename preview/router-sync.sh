@@ -16,11 +16,11 @@ ps_out=$(docker ps --format '{{.Label "com.docker.compose.project"}}\t{{.Names}}
 
 previews=$(
   printf '%s\n' "$ps_out" |
-    awk -F'\t' '$1 ~ /^boolog-preview-pr[0-9]+$/ && $2 ~ /client/ && $3 ~ /->80\/tcp/ { print $1 "\t" $3 }' |
-    while IFS=$'\t' read -r project ports; do
-      port=$(printf '%s' "$ports" | sed -nE 's/^[^,]*:([0-9]+)->80\/tcp.*/\1/p')
-      [ -n "$port" ] || continue
-      printf '%s %s\n' "${project#boolog-preview-pr}" "$port"
+    awk -F'\t' '$1 ~ /^boolog-preview-pr[0-9]+$/ && $2 ~ /client/ { print $1 "\t" $2 }' |
+    while IFS=$'\t' read -r project name; do
+      ip=$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}} {{end}}' "$name" | tr ' ' '\n' | grep -E '^([0-9]{1,3}\.){3}[0-9]{1,3}$' | head -1)
+      [ -n "$ip" ] || continue
+      printf '%s %s\n' "${project#boolog-preview-pr}" "$ip"
     done | sort -k1,1n -u
 )
 
@@ -33,14 +33,14 @@ root_port=$(
 
 # the trailing slash on proxy_pass strips the /N/ prefix before proxying to the PR's client
 emit_location() {
-  local n="$1" port="$2"
+  local n="$1" ip="$2"
   printf '%s\n' "
     location = /${n} {
         return 301 /${n}/;
     }
 
     location /${n}/ {
-        proxy_pass http://127.0.0.1:${port}/;
+        proxy_pass http://${ip}:80/;
         proxy_http_version 1.1;
         proxy_set_header Host \$host;
         proxy_set_header X-Real-IP \$remote_addr;
@@ -97,9 +97,9 @@ generate_conf() {
         try_files /index.html =404;
     }'
     fi
-    while read -r n port; do
+    while read -r n ip; do
       [ -n "$n" ] || continue
-      emit_location "$n" "$port"
+      emit_location "$n" "$ip"
     done <<< "$previews"
     printf '%s\n' '}'
   } > "$tmpdir/previews.conf"

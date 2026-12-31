@@ -166,40 +166,27 @@ jobs:
             {
               echo "url=$PREVIEW_ORIGIN/"
               echo "lan_url=http://$LAN_IP:8103/"
-              echo "sport=8104"
             } >> "$GITHUB_OUTPUT"
           else
-            if [ "$N" -lt 1 ] || [ "$N" -gt 99 ]; then
-              echo "PR #${N} is outside the preview port range (1-99)" >&2
-              exit 1
-            fi
-            CPORT=$((8200 + N))
-            SPORT=$((8300 + N))
             if ! grep -q "PUBLIC_URL" docker-compose.yml; then
               echo "::error::docker-compose.yml in this PR lacks the PUBLIC_URL build arg; it predates the per-PR preview router, so its root-rooted bundle cannot work under /$N/. Merge the preview change, rebase onto main, and redeploy." >&2
               exit 1
             fi
-            for port in "$CPORT" "$SPORT"; do
-              holder=$(docker ps --filter "publish=$port" --format '{{.Label "com.docker.compose.project"}}')
-              if [ -n "$holder" ] && [ "$holder" != "boolog-preview-pr$N" ]; then
-                echo "port $port is held by compose project '${holder}', expected boolog-preview-pr$N" >&2
-                exit 1
-              fi
-            done
+            if [ ! -f preview/no-host-ports.yml ]; then
+              echo "::error::preview/no-host-ports.yml is missing from this PR; it predates the portless preview router. Rebase onto main and redeploy." >&2
+              exit 1
+            fi
             {
-              echo "PORT=$CPORT"
-              echo "SERVER_PORT=$SPORT"
               echo "COOKIE_PATH=/$N/"
               echo "COOKIE_SECURE=false"
               echo "PUBLIC_URL=/$N"
               echo "PREVIEW_URL=$PREVIEW_ORIGIN"
             } > preview.env
-            docker compose --env-file preview.env -p "boolog-preview-pr$N" up -d --build --remove-orphans
+            docker compose --env-file preview.env -f docker-compose.yml -f preview/no-host-ports.yml -p "boolog-preview-pr$N" up -d --build --remove-orphans
             docker image prune -f
             {
               echo "url=$PREVIEW_ORIGIN/$N/"
               echo "lan_url=http://$LAN_IP:8103/$N/"
-              echo "sport=$SPORT"
             } >> "$GITHUB_OUTPUT"
           fi
 
@@ -210,15 +197,21 @@ jobs:
       - name: Healthcheck server
         run: |
           set -euo pipefail
-          SPORT='${{ steps.deploy.outputs.sport }}'
+          ROOT='${{ steps.pr.outputs.root }}'
+          N='${{ steps.pr.outputs.number }}'
+          if [ "$ROOT" = "true" ]; then
+            URL="http://127.0.0.1:8104/api/resources/get"
+          else
+            URL="http://127.0.0.1:8103/${N}/api/resources/get"
+          fi
           for _ in $(seq 1 18); do
-            if curl -s -o /dev/null -m 5 "http://127.0.0.1:$SPORT/api/resources/get"; then
-              echo "server responding on :$SPORT"
+            if curl -s -o /dev/null -m 5 "$URL"; then
+              echo "server responding via $URL"
               exit 0
             fi
             sleep 5
           done
-          echo "::error::server on :$SPORT never responded within 90s of compose up" >&2
+          echo "::error::server never responded via $URL within 90s of compose up" >&2
           exit 1
 
       - name: Comment URL
