@@ -131,17 +131,14 @@ export const SearchIterator = ({
 
   React.useEffect(() => {
     const epubBody = document.getElementById("epub-body");
-    const dialogContainer = document.getElementsByClassName(
-      "MuiDialog-container"
-    )[0];
-    const dialogRole = dialogContainer.firstChild;
-    dialogRole.style.overflow = "hidden";
+    const readerRoot = document.getElementById("epub-reader");
+    readerRoot.style.overflow = "hidden";
     epubBody.addEventListener("touchend", handleTouchEnd);
-    dialogContainer.addEventListener("mousemove", handleMouseMove);
+    readerRoot.addEventListener("mousemove", handleMouseMove);
     return () => {
       clearTimeout(hideTimeoutId.current);
       epubBody.removeEventListener("touchend", handleTouchEnd);
-      dialogContainer.removeEventListener("mousemove", handleMouseMove);
+      readerRoot.removeEventListener("mousemove", handleMouseMove);
     };
   }, []);
 

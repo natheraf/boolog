@@ -114,12 +114,10 @@ export const HeaderV2 = ({
 
   React.useEffect(() => {
     const epubBody = document.getElementById("epub-body");
-    const dialogContainer = document.getElementsByClassName(
-      "MuiDialog-container"
-    )[0];
+    const readerRoot = document.getElementById("epub-reader");
     if (displayOptions.autoHideHeader) {
       epubBody.addEventListener("touchend", handleTouchEnd);
-      dialogContainer.addEventListener("mousemove", onMouseMove);
+      readerRoot.addEventListener("mousemove", onMouseMove);
       document.addEventListener("mouseup", onMouseUp);
       document.addEventListener("mousedown", onMouseDown);
     }
@@ -127,7 +125,7 @@ export const HeaderV2 = ({
     return () => {
       clearTimeout(hideTimeoutId.current);
       epubBody.removeEventListener("touchend", handleTouchEnd);
-      dialogContainer.removeEventListener("mousemove", onMouseMove);
+      readerRoot.removeEventListener("mousemove", onMouseMove);
       document.removeEventListener("mouseup", onMouseUp);
       document.removeEventListener("mousedown", onMouseDown);
     };
