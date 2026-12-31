@@ -3,7 +3,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import "@testing-library/jest-dom";
 import { BulkDeleteDialog } from "./BulkDeleteDialog";
 
-const renderDialog = (overrides = {}) => {
+const mountDialog = (overrides = {}) => {
   const handlers = {
     onClose: jest.fn(),
     onConfirm: jest.fn(),
@@ -15,7 +15,7 @@ const renderDialog = (overrides = {}) => {
 };
 
 test("the dialog names the selected count and the consequence", () => {
-  renderDialog();
+  mountDialog();
   const dialog = screen.getByRole("dialog");
   expect(dialog).toHaveTextContent("Delete 3 books?");
   expect(dialog).toHaveTextContent(
@@ -24,21 +24,20 @@ test("the dialog names the selected count and the consequence", () => {
 });
 
 test("the singular dialog matches a single book", () => {
-  renderDialog({ selectedCount: 1 });
+  mountDialog({ selectedCount: 1 });
   expect(screen.getByRole("dialog")).toHaveTextContent("Delete 1 book?");
 });
 
 test("cancelling closes the dialog without confirming", () => {
-  const handlers = renderDialog();
+  const { onClose, onConfirm } = mountDialog();
   fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
-  expect(handlers.onClose).toHaveBeenCalledTimes(1);
-  expect(handlers.onConfirm).not.toHaveBeenCalled();
+  expect(onClose).toHaveBeenCalledTimes(1);
+  expect(onConfirm).not.toHaveBeenCalled();
 });
 
 test("confirming closes the dialog and runs the bulk delete", () => {
-  const handlers = renderDialog();
+  const { onClose, onConfirm } = mountDialog();
   fireEvent.click(screen.getByRole("button", { name: "Delete" }));
-  expect(handlers.onClose).toHaveBeenCalledTimes(1);
-  expect(handlers.onConfirm).toHaveBeenCalledTimes(1);
+  expect(onClose).toHaveBeenCalledTimes(1);
+  expect(onConfirm).toHaveBeenCalledTimes(1);
 });
-
