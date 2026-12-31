@@ -1,0 +1,6 @@
+# Per-PR previews bind no host ports; the router proxies to the client container's bridge IP instead.
+services:
+  client:
+    ports: !reset []
+  server:
+    ports: !reset []
