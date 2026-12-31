@@ -229,13 +229,13 @@ export const setBook = (data, key, localOnly) =>
         } else {
           openDatabase(getUserDB(), userDataDBVersion, (db) =>
             setBookHelper(db, data, key, localOnly)
-          ).then((res) => resolve(res));
+          ).then(resolve, reject);
         }
       });
     } else {
       openDatabase(getUserDB(), userDataDBVersion, (db) =>
         setBookHelper(db, data, key, localOnly)
-      ).then((res) => resolve(res));
+      ).then(resolve, reject);
     }
   });
 
@@ -258,9 +258,11 @@ const setBookHelper = (db, data, key, localOnly) =>
     const updatedBook = (event) => {
       console.log("updated book");
       if (localOnly !== true) {
-        syncMultipleToCloud([data]).then(() => {
-          resolve(event.target.result); // returns id of book
-        });
+        syncMultipleToCloud([data])
+          .then(() => {
+            resolve(event.target.result); // returns id of book
+          })
+          .catch(reject);
       } else {
         resolve(event.target.result);
       }
@@ -442,4 +444,5 @@ export const indexedDBBooksInterface = {
   getAllBooks,
   setBook,
   deleteBook,
+  syncMultipleToCloud,
 };
