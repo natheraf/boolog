@@ -12,9 +12,6 @@ export const toggleId = (selectedIds, id) => {
 
 export const selectAllIds = (ids) => new Set(ids);
 
-export const invertIds = (selectedIds, ids) =>
-  new Set(ids.filter((id) => !selectedIds.has(id)));
-
 export const toggleSectionIds = (selectedIds, ids) => {
   const next = new Set(selectedIds);
   const allSelected = ids.every((id) => next.has(id));
@@ -31,12 +28,21 @@ export const toggleSectionIds = (selectedIds, ids) => {
 export const useBookSelection = () => {
   const [active, setActive] = React.useState(false);
   const [selectedIds, setSelectedIds] = React.useState(() => new Set());
+  const hadSelection = React.useRef(false);
 
-  const activate = React.useCallback((id) => {
-    setActive(true);
-    if (id !== undefined) {
-      setSelectedIds((prev) => new Set(prev).add(id));
+  React.useEffect(() => {
+    if (selectedIds.size === 0) {
+      if (active && hadSelection.current) {
+        setActive(false);
+      }
+      hadSelection.current = false;
+    } else {
+      hadSelection.current = true;
     }
+  }, [selectedIds, active]);
+
+  const activate = React.useCallback(() => {
+    setActive(true);
   }, []);
 
   const deactivate = React.useCallback(() => {
@@ -51,13 +57,6 @@ export const useBookSelection = () => {
 
   const selectAll = React.useCallback((ids) => setSelectedIds(selectAllIds(ids)), []);
 
-  const invert = React.useCallback(
-    (ids) => setSelectedIds((prev) => invertIds(prev, ids)),
-    []
-  );
-
-  const clear = React.useCallback(() => setSelectedIds(new Set()), []);
-
   const selectSection = React.useCallback(
     (ids) => setSelectedIds((prev) => toggleSectionIds(prev, ids)),
     []
@@ -70,8 +69,6 @@ export const useBookSelection = () => {
     deactivate,
     toggle,
     selectAll,
-    invert,
-    clear,
     selectSection,
   };
 };

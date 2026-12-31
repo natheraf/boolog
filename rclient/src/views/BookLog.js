@@ -42,7 +42,7 @@ import {
   defaultShelfSorts,
   sortLibraryBooks,
 } from "../features/library/bookSort";
-import { SelectionBar } from "../features/library/SelectionBar";
+import { BulkDeleteDialog } from "../features/library/BulkDeleteDialog";
 import { bulkDelete, bulkSetStatus } from "../features/library/bulkActions";
 import { useBookSelection } from "../features/library/selection";
 import { goToAppPath } from "../utils/navigationUtils";
@@ -88,11 +88,10 @@ export const BookLog = () => {
     deactivate,
     toggle,
     selectAll,
-    invert,
-    clear,
     selectSection,
   } = useBookSelection();
   const [bulkBusy, setBulkBusy] = React.useState(false);
+  const [openBulkDelete, setOpenBulkDelete] = React.useState(false);
 
   const keysData = [
     { key: "title", label: "", variant: "h5" },
@@ -289,15 +288,53 @@ export const BookLog = () => {
     [sortedLibrary]
   );
 
+  const handleBulkStatusChange = (status) => {
+    setBulkBusy(true);
+    bulkSetStatus([...selectedIds], status, indexedDBBooksInterface)
+      .catch((error) => console.log(error))
+      .finally(() => {
+        setBulkBusy(false);
+        loadLibrary();
+      });
+  };
+
+  const handleBulkDelete = () => {
+    setBulkBusy(true);
+    bulkDelete([...selectedIds], indexedDBBooksInterface)
+      .catch((error) => console.log(error))
+      .finally(() => {
+        setBulkBusy(false);
+        deactivate();
+        loadLibrary();
+      });
+  };
+
   const tilesSelection = React.useMemo(
     () => ({
       active: selectionActive,
       selectedIds,
       onToggle: toggle,
       onLongPress: activate,
+      onBulkStatusChange: handleBulkStatusChange,
+      onBulkDelete: () => setOpenBulkDelete(true),
+      busy: bulkBusy,
     }),
-    [selectionActive, selectedIds, toggle, activate]
+    [
+      selectionActive,
+      selectedIds,
+      toggle,
+      activate,
+      handleBulkStatusChange,
+      bulkBusy,
+    ]
   );
+
+  React.useEffect(() => {
+    if (!selectionActive) {
+      return;
+    }
+    addAlert("Selection mode: actions will apply to all selected books.", "info");
+  }, [selectionActive, addAlert]);
 
   React.useEffect(() => {
     if (!selectionActive) {
@@ -323,27 +360,6 @@ export const BookLog = () => {
     window.addEventListener("keydown", handleKeyDown, true);
     return () => window.removeEventListener("keydown", handleKeyDown, true);
   }, [selectionActive, allBookIds, selectAll, deactivate]);
-
-  const handleBulkStatusChange = (status) => {
-    setBulkBusy(true);
-    bulkSetStatus([...selectedIds], status, indexedDBBooksInterface)
-      .catch((error) => console.log(error))
-      .finally(() => {
-        setBulkBusy(false);
-        loadLibrary();
-      });
-  };
-
-  const handleBulkDelete = () => {
-    setBulkBusy(true);
-    bulkDelete([...selectedIds], indexedDBBooksInterface)
-      .catch((error) => console.log(error))
-      .finally(() => {
-        setBulkBusy(false);
-        deactivate();
-        loadLibrary();
-      });
-  };
 
   if (isLoading) {
     return (
@@ -434,11 +450,7 @@ export const BookLog = () => {
         setDataObject={() => {}}
         syncMediaObject={() => window.location.reload()}
       />
-      <Stack
-        onDrop={handleDrop}
-        onDragOver={handleDragOver}
-        sx={{ pb: selectionActive ? 9 : 0 }}
-      >
+      <Stack onDrop={handleDrop} onDragOver={handleDragOver}>
         {showImportSample ? (
           <Fade timeout={2000} in={true}>
             <Typography
@@ -546,19 +558,12 @@ export const BookLog = () => {
           );
         })}
       </Stack>
-      {selectionActive ? (
-        <SelectionBar
-          selectedCount={selectedIds.size}
-          totalCount={allBookIds.length}
-          statuses={statuses}
-          onSelectAll={() => selectAll(allBookIds)}
-          onInvert={() => invert(allBookIds)}
-          onClear={clear}
-          onStatusChange={handleBulkStatusChange}
-          onDelete={handleBulkDelete}
-          busy={bulkBusy}
-        />
-      ) : null}
+      <BulkDeleteDialog
+        open={openBulkDelete}
+        selectedCount={selectedIds.size}
+        onClose={() => setOpenBulkDelete(false)}
+        onConfirm={handleBulkDelete}
+      />
     </>
   );
 };

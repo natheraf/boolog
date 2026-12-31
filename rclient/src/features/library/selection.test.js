@@ -1,6 +1,5 @@
 import { act, renderHook } from "@testing-library/react";
 import {
-  invertIds,
   selectAllIds,
   toggleId,
   toggleSectionIds,
@@ -16,12 +15,6 @@ test("toggleId adds a missing id and removes a present one", () => {
 
 test("selectAllIds replaces the selection with exactly the given ids", () => {
   expect(selectAllIds(["a", "b", "a"])).toEqual(new Set(["a", "b"]));
-});
-
-test("invertIds keeps only the ids that were not selected", () => {
-  expect(invertIds(new Set(["a"]), ["a", "b", "c"])).toEqual(
-    new Set(["b", "c"])
-  );
 });
 
 test("toggleSectionIds selects a whole section, then clears it on a second pass", () => {
@@ -44,20 +37,14 @@ test("the hook starts inactive with an empty selection", () => {
   expect(result.current.selectedIds).toEqual(new Set());
 });
 
-test("activate selects the long-pressed book, deactivate clears everything", () => {
+test("activate turns selection mode on with an empty selection", () => {
   const { result } = renderHook(() => useBookSelection());
-
-  act(() => result.current.activate("a"));
   act(() => result.current.activate());
   expect(result.current.active).toBe(true);
-  expect(result.current.selectedIds).toEqual(new Set(["a"]));
-
-  act(() => result.current.deactivate());
-  expect(result.current.active).toBe(false);
   expect(result.current.selectedIds).toEqual(new Set());
 });
 
-test("the hook composes toggle, selectAll, invert, clear, and selectSection", () => {
+test("the hook composes toggle, selectAll, and selectSection", () => {
   const { result } = renderHook(() => useBookSelection());
   act(() => result.current.activate());
 
@@ -65,15 +52,49 @@ test("the hook composes toggle, selectAll, invert, clear, and selectSection", ()
   act(() => result.current.toggle("b"));
   expect(result.current.selectedIds).toEqual(new Set(["a", "b"]));
 
-  act(() => result.current.invert(["a", "b", "c"]));
-  expect(result.current.selectedIds).toEqual(new Set(["c"]));
-
   act(() => result.current.selectAll(["a", "b", "c"]));
   expect(result.current.selectedIds).toEqual(new Set(["a", "b", "c"]));
 
   act(() => result.current.selectSection(["b"]));
   expect(result.current.selectedIds).toEqual(new Set(["a", "c"]));
+});
 
-  act(() => result.current.clear());
+test("deselecting the last book exits selection mode", () => {
+  const { result } = renderHook(() => useBookSelection());
+  act(() => result.current.activate());
+
+  act(() => result.current.toggle("a"));
+  expect(result.current.active).toBe(true);
+  act(() => result.current.toggle("a"));
+  expect(result.current.active).toBe(false);
+  expect(result.current.selectedIds).toEqual(new Set());
+});
+
+test("deselecting the last book of a section exits selection mode", () => {
+  const { result } = renderHook(() => useBookSelection());
+  act(() => result.current.activate());
+
+  act(() => result.current.selectSection(["a", "b"]));
+  expect(result.current.active).toBe(true);
+  act(() => result.current.selectSection(["a", "b"]));
+  expect(result.current.active).toBe(false);
+  expect(result.current.selectedIds).toEqual(new Set());
+});
+
+test("deactivate clears everything", () => {
+  const { result } = renderHook(() => useBookSelection());
+  act(() => result.current.activate());
+  act(() => result.current.toggle("a"));
+
+  act(() => result.current.deactivate());
+  expect(result.current.active).toBe(false);
+  expect(result.current.selectedIds).toEqual(new Set());
+});
+
+test("activating with an empty selection does not exit selection mode", () => {
+  const { result } = renderHook(() => useBookSelection());
+  act(() => result.current.activate());
+  act(() => result.current.activate());
+  expect(result.current.active).toBe(true);
   expect(result.current.selectedIds).toEqual(new Set());
 });
