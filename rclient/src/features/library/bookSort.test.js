@@ -119,6 +119,16 @@ test("books without a usable publish year sort as zero", () => {
   expect(des.map((book) => book._id)).toEqual(["known", "garbage"]);
 });
 
+test("sentinel epoch publish years sort with missing years, not as year 101", () => {
+  const books = [
+    { _id: "sentinel", publish_year: "0101-01-01T00:00:00+00:00" },
+    { _id: "missing" },
+    { _id: "known", publish_year: 2003 },
+  ];
+  const asc = sortLibraryBooks(books, { by: "publishYear", direction: "asc" });
+  expect(asc.map((book) => book._id)).toEqual(["sentinel", "missing", "known"]);
+});
+
 test("unknown sort keys leave the order untouched", () => {
   const books = [
     { _id: "b", title: "B" },

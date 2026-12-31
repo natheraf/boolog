@@ -6,6 +6,7 @@ import { Link } from "react-router-dom";
 import { Box, Grid, Paper, Stack, Typography } from "@mui/material";
 
 import { MediaController } from "./MediaController";
+import { coercePublishYear } from "../features/library/publishYear";
 
 import LinkIcon from "@mui/icons-material/Link";
 import BookIcon from "@mui/icons-material/Book";
@@ -14,14 +15,32 @@ export const TileCard = ({ data, keysData, actionArea }) => {
   const theme = useTheme();
   const [dataObject, setDataObject] = React.useState(data);
 
+  const isDisplayable = (value) =>
+    (typeof value === "string" && value.trim() !== "") ||
+    (typeof value === "number" && Number.isFinite(value));
+
   const printArray = (arr) => {
+    const entries = arr.filter(isDisplayable);
+    if (entries.length === 0) {
+      return null;
+    }
     return (
-      arr.slice(0, Math.min(2, arr.length - 1)).join(", ") +
-      (arr.length > 1 ? " and " : "") +
-      (arr.length < 4
-        ? arr[arr.length - 1]
-        : arr.length - 3 + " other" + (arr.length - 3 > 1 ? "s" : ""))
+      entries.slice(0, Math.min(2, entries.length - 1)).join(", ") +
+      (entries.length > 1 ? " and " : "") +
+      (entries.length < 4
+        ? entries[entries.length - 1]
+        : entries.length - 3 + " other" + (entries.length - 3 > 1 ? "s" : ""))
     );
+  };
+
+  const displayValue = (key, value) => {
+    if (key === "publish_year") {
+      return coercePublishYear(value);
+    }
+    if (Array.isArray(value)) {
+      return printArray(value);
+    }
+    return isDisplayable(value) ? value : null;
   };
 
   const handleImageOnClick = (id, value) => {
@@ -86,10 +105,14 @@ export const TileCard = ({ data, keysData, actionArea }) => {
         }}
       >
         <Stack spacing={1}>
-          {keysData.map((obj) =>
-            obj.key === "title" &&
-            dataObject.read_link !== undefined &&
-            dataObject.read_link.length > 0 ? (
+          {keysData.map((obj) => {
+            const value = displayValue(obj.key, dataObject[obj.key]);
+            if (value === null) {
+              return null;
+            }
+            return obj.key === "title" &&
+              dataObject.read_link !== undefined &&
+              dataObject.read_link.length > 0 ? (
               <Typography
                 key={obj.key}
                 variant={obj.variant}
@@ -104,7 +127,7 @@ export const TileCard = ({ data, keysData, actionArea }) => {
                 target="_blank"
               >
                 <LinkIcon />
-                {`${obj.label} ${dataObject[obj.key]}`}
+                {`${obj.label} ${value}`}
               </Typography>
             ) : (
               <Typography
@@ -114,13 +137,9 @@ export const TileCard = ({ data, keysData, actionArea }) => {
                   wordBreak: "break-word",
                   textWrap: "pretty",
                 }}
-              >{`${obj.label} ${
-                Array.isArray(dataObject[obj.key])
-                  ? printArray(dataObject[obj.key])
-                  : dataObject[obj.key] ?? "N/A"
-              }`}</Typography>
-            )
-          )}
+              >{`${obj.label} ${value}`}</Typography>
+            );
+          })}
         </Stack>
       </Grid>
       {actionArea ? (
