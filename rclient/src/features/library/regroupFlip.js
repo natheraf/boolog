@@ -1,3 +1,10 @@
+import * as React from "react";
+import { useTheme } from "@emotion/react";
+
+const FLIP_DURATION_MS = 400;
+
+export const RegroupFlipContext = React.createContext(null);
+
 export const tileKey = (book) => book._id ?? book.isbn ?? book.xId;
 
 export const computeMovedKeys = (prevLibrary, nextLibrary) => {
@@ -60,4 +67,98 @@ export const computeFlipDeltas = (prevSnap, nextSnap) => {
     }
   }
   return { tiles, sections };
+};
+
+const readSnapshot = (container) => {
+  const sectionEls = container.querySelectorAll(":scope > .MuiAccordion-root");
+  const tiles = new Map();
+  const tileSection = new Map();
+  const sections = [];
+  sectionEls.forEach((section, index) => {
+    const sectionRect = section.getBoundingClientRect();
+    sections.push({
+      top: sectionRect.top,
+      left: sectionRect.left,
+      width: sectionRect.width,
+      height: sectionRect.height,
+    });
+    for (const el of section.querySelectorAll("[data-flip-id]")) {
+      const tileRect = el.getBoundingClientRect();
+      const key = el.dataset.flipId;
+      tiles.set(key, {
+        top: tileRect.top,
+        left: tileRect.left,
+        width: tileRect.width,
+        height: tileRect.height,
+      });
+      tileSection.set(key, index);
+    }
+  });
+  return { tiles, sections, tileSection };
+};
+
+const animateEl = (el, dx, dy, duration) => {
+  el.getAnimations().forEach((animation) => animation.cancel());
+  el.animate(
+    [
+      { transform: `translate(${dx}px, ${dy}px)` },
+      { transform: "translate(0, 0)" },
+    ],
+    { duration, easing: "cubic-bezier(0.4, 0, 0.2, 1)" }
+  );
+};
+
+export const useRegroupFlip = ({
+  library,
+  sortedLibrary,
+  expanded,
+  shelfSorts,
+  containerRef,
+}) => {
+  const theme = useTheme();
+  const prevLibraryRef = React.useRef(null);
+  const prevSnapRef = React.useRef(null);
+
+  const movedKeys = React.useMemo(
+    () => computeMovedKeys(prevLibraryRef.current, library),
+    [library]
+  );
+
+  React.useLayoutEffect(() => {
+    const container = containerRef.current;
+    if (container === null) {
+      return;
+    }
+    const nextSnap = readSnapshot(container);
+    const prevSnap = prevSnapRef.current;
+    prevSnapRef.current = nextSnap;
+    prevLibraryRef.current = library;
+    if (prevSnap === null) {
+      return;
+    }
+    const duration = FLIP_DURATION_MS * theme.transitions.reduceMotion;
+    if (duration === 0) {
+      return;
+    }
+    const { tiles, sections } = computeFlipDeltas(prevSnap, nextSnap);
+    const sectionEls = container.querySelectorAll(":scope > .MuiAccordion-root");
+    for (const { index, dx, dy } of sections) {
+      const el = sectionEls[index];
+      if (el !== undefined) {
+        animateEl(el, dx, dy, duration);
+      }
+    }
+    const tileEls = new Map();
+    for (const el of container.querySelectorAll("[data-flip-id]")) {
+      tileEls.set(el.dataset.flipId, el);
+    }
+    for (const { key, dx, dy } of tiles) {
+      const el = tileEls.get(key);
+      if (el !== undefined) {
+        animateEl(el, dx, dy, duration);
+      }
+    }
+  }, [library, sortedLibrary, expanded, shelfSorts, theme, containerRef]);
+
+  return { movedKeys };
 };
