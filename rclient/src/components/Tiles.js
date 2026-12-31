@@ -34,9 +34,6 @@ export const Tiles = ({ objectArray, keysData, actionArea, size }) => {
           <Grid item key={key} data-flip-id={key}>
             <Grow
               in={objectArray.items.length > 0}
-              // style={{
-              //   transformOrigin: "0 0 0",
-              // }}
               timeout={
                 flying?.has(key)
                   ? 0
