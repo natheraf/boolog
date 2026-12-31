@@ -352,6 +352,9 @@ const renderSelectionCard = ({ actionArea, selection = {} } = {}) => {
     selectedIds: new Set(),
     onToggle: jest.fn(),
     onLongPress: jest.fn(),
+    onBulkStatusChange: jest.fn(),
+    onBulkDelete: jest.fn(),
+    busy: false,
     ...selection,
   };
   render(
@@ -384,11 +387,11 @@ describe("selection mode", () => {
     jest.useRealTimers();
   });
 
-  test("long-press on the tile body selects the book after 500ms", () => {
+  test("long-press on the tile body enters selection mode after 500ms", () => {
     const { selectionProps } = renderSelectionCard();
     touchStartAt(screen.getByText("Test Book"));
     jest.advanceTimersByTime(500);
-    expect(selectionProps.onLongPress).toHaveBeenCalledWith("book-1");
+    expect(selectionProps.onLongPress).toHaveBeenCalledWith();
   });
 
   test("a press shorter than the threshold does nothing", () => {
@@ -430,7 +433,7 @@ describe("selection mode", () => {
     const cover = screen.getByAltText("cover for Test Book");
     touchStartAt(screen.getByText("Test Book"));
     jest.advanceTimersByTime(500);
-    expect(selectionProps.onLongPress).toHaveBeenCalledWith("book-1");
+    expect(selectionProps.onLongPress).toHaveBeenCalledWith();
     fireEvent.click(cover);
     expect(actionArea.imageOnClick).not.toHaveBeenCalled();
     fireEvent.click(cover);
@@ -447,5 +450,32 @@ describe("selection mode", () => {
     expect(selectionProps.onLongPress).not.toHaveBeenCalled();
     fireEvent.click(screen.getByText("Test Book"));
     expect(selectionProps.onToggle).toHaveBeenCalledWith("book-1");
+  });
+
+  test("the action bar stays visible in selection mode", () => {
+    renderSelectionCard({
+      actionArea: makeActionArea(),
+      selection: { active: true },
+    });
+    expect(
+      screen.getByRole("button", { name: "status" })
+    ).toBeInTheDocument();
+  });
+
+  test("clicking inside the action bar does not toggle the row", () => {
+    const { selectionProps } = renderSelectionCard({
+      actionArea: makeActionArea(),
+      selection: { active: true },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "status" }));
+    expect(selectionProps.onToggle).not.toHaveBeenCalled();
+  });
+
+  test("no checkbox over the cover in selection mode", () => {
+    renderSelectionCard({
+      actionArea: makeActionArea(),
+      selection: { active: true },
+    });
+    expect(screen.queryByRole("checkbox")).toBeNull();
   });
 });

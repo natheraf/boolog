@@ -3,7 +3,7 @@ import PropTypes from "prop-types";
 import { useTheme } from "@emotion/react";
 import { Link } from "react-router-dom";
 
-import { Box, Checkbox, Grid, Paper, Stack, Typography } from "@mui/material";
+import { Box, Grid, Paper, Stack, Typography } from "@mui/material";
 
 import { MediaController } from "./MediaController";
 import { coercePublishYear } from "../features/library/publishYear";
@@ -20,6 +20,8 @@ export const TileCard = ({ data, keysData, actionArea, selection }) => {
   const longPressTimer = React.useRef(null);
   const longPressFired = React.useRef(false);
   const touchStartPoint = React.useRef(null);
+  const isSelected =
+    selection?.active && selection.selectedIds.has(dataObject._id);
 
   const isDisplayable = (value) =>
     (typeof value === "string" && value.trim() !== "") ||
@@ -81,7 +83,7 @@ export const TileCard = ({ data, keysData, actionArea, selection }) => {
     clearLongPress();
     longPressTimer.current = setTimeout(() => {
       longPressFired.current = true;
-      selection.onLongPress(dataObject._id);
+      selection.onLongPress();
     }, LONG_PRESS_MS);
   };
 
@@ -186,23 +188,6 @@ export const TileCard = ({ data, keysData, actionArea, selection }) => {
               <BookIcon sx={{ mixBlendMode: "difference" }} htmlColor="white" />
             </Box>
           ) : null}
-          {selection?.active ? (
-            <Checkbox
-              checked={selection.selectedIds.has(dataObject._id)}
-              onChange={() => selection.onToggle(dataObject._id)}
-              onClick={(event) => event.stopPropagation()}
-              inputProps={{
-                "aria-label": `Select ${dataObject.title ?? "book"}`,
-              }}
-              sx={{
-                position: "absolute",
-                top: 0,
-                right: 0,
-                bgcolor: "rgba(255, 255, 255, 0.85)",
-                borderRadius: 1,
-              }}
-            />
-          ) : null}
         </Box>
       </Grid>
       <Grid
@@ -251,15 +236,22 @@ export const TileCard = ({ data, keysData, actionArea, selection }) => {
           })}
         </Stack>
       </Grid>
-      {actionArea && !selection?.active ? (
+      {actionArea ? (
         <Paper
           elevation={0}
-          sx={actionArea.orientation === "horizontal" ? { width: "100%" } : {}}
+          onClick={(event) => event.stopPropagation()}
+          sx={{
+            ...(actionArea.orientation === "horizontal"
+              ? { width: "100%" }
+              : {}),
+            ...(isSelected ? { bgcolor: theme.palette.secondary.main } : {}),
+          }}
         >
           <MediaController
             dataObject={dataObject}
             actionArea={actionArea}
             setDataObject={setDataObject}
+            selection={selection}
           />
         </Paper>
       ) : null}
@@ -276,5 +268,8 @@ TileCard.propTypes = {
     selectedIds: PropTypes.instanceOf(Set).isRequired,
     onToggle: PropTypes.func.isRequired,
     onLongPress: PropTypes.func.isRequired,
+    onBulkStatusChange: PropTypes.func.isRequired,
+    onBulkDelete: PropTypes.func.isRequired,
+    busy: PropTypes.bool.isRequired,
   }),
 };
