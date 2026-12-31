@@ -10,8 +10,6 @@ export const toggleId = (selectedIds, id) => {
   return next;
 };
 
-export const selectAllIds = (ids) => new Set(ids);
-
 export const toggleSectionIds = (selectedIds, ids) => {
   const next = new Set(selectedIds);
   const allSelected = ids.every((id) => next.has(id));
@@ -55,8 +53,6 @@ export const useBookSelection = () => {
     []
   );
 
-  const selectAll = React.useCallback((ids) => setSelectedIds(selectAllIds(ids)), []);
-
   const selectSection = React.useCallback(
     (ids) => setSelectedIds((prev) => toggleSectionIds(prev, ids)),
     []
@@ -68,7 +64,6 @@ export const useBookSelection = () => {
     activate,
     deactivate,
     toggle,
-    selectAll,
     selectSection,
   };
 };

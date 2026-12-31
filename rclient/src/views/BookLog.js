@@ -87,11 +87,11 @@ export const BookLog = () => {
     activate,
     deactivate,
     toggle,
-    selectAll,
     selectSection,
   } = useBookSelection();
   const [bulkBusy, setBulkBusy] = React.useState(false);
   const [openBulkDelete, setOpenBulkDelete] = React.useState(false);
+  const coverObjectUrls = React.useRef([]);
 
   const keysData = [
     { key: "title", label: "", variant: "h5" },
@@ -196,6 +196,14 @@ export const BookLog = () => {
       getAllBooks()
         .then((res) =>
           addUrlsToLocalBooks(res).then((res) => {
+            for (const url of coverObjectUrls.current) {
+              URL.revokeObjectURL(url);
+            }
+            coverObjectUrls.current = res
+              .map((item) => item.cover_url)
+              .filter(
+                (url) => typeof url === "string" && url.startsWith("blob:")
+              );
             const obj = {
               Reading: { items: [], total_items: 0 },
               Paused: { items: [], total_items: 0 },
@@ -283,31 +291,37 @@ export const BookLog = () => {
     return res;
   }, [library, shelfSorts]);
 
-  const allBookIds = React.useMemo(
-    () =>
-      Object.values(sortedLibrary).flatMap((shelf) =>
-        shelf.items.map((item) => item._id)
-      ),
-    [sortedLibrary]
-  );
-
   const handleBulkStatusChange = React.useCallback(
     (status) => {
       setBulkBusy(true);
       bulkSetStatus([...selectedIds], status, indexedDBBooksInterface)
-        .catch((error) => console.log(error))
+        .then(({ failures }) => {
+          if (failures > 0) {
+            addAlert(
+              `Could not update the status of ${failures} of ${selectedIds.size} selected books.`,
+              "error"
+            );
+          }
+        })
         .finally(() => {
           setBulkBusy(false);
           loadLibrary();
         });
     },
-    [selectedIds, loadLibrary]
+    [selectedIds, loadLibrary, addAlert]
   );
 
   const handleBulkDelete = () => {
     setBulkBusy(true);
     bulkDelete([...selectedIds], indexedDBBooksInterface)
-      .catch((error) => console.log(error))
+      .then(({ failures }) => {
+        if (failures > 0) {
+          addAlert(
+            `Could not delete ${failures} of ${selectedIds.size} selected books.`,
+            "error"
+          );
+        }
+      })
       .finally(() => {
         setBulkBusy(false);
         deactivate();
@@ -356,16 +370,13 @@ export const BookLog = () => {
       ) {
         return;
       }
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "a") {
-        event.preventDefault();
-        selectAll(allBookIds);
-      } else if (event.key === "Escape") {
+      if (event.key === "Escape") {
         deactivate();
       }
     };
     window.addEventListener("keydown", handleKeyDown, true);
     return () => window.removeEventListener("keydown", handleKeyDown, true);
-  }, [selectionActive, allBookIds, selectAll, deactivate]);
+  }, [selectionActive, deactivate]);
 
   if (isLoading) {
     return (
