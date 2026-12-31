@@ -244,7 +244,14 @@ export const TileCard = ({ data, keysData, actionArea, selection }) => {
             ...(actionArea.orientation === "horizontal"
               ? { width: "100%" }
               : {}),
-            ...(isSelected ? { bgcolor: theme.palette.secondary.main } : {}),
+            ...(isSelected
+              ? {
+                  bgcolor:
+                    theme.palette.mode === "dark"
+                      ? theme.palette.secondary.dark
+                      : theme.palette.secondary.light,
+                }
+              : {}),
           }}
         >
           <MediaController
