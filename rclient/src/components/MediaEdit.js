@@ -14,6 +14,7 @@ export const MediaEdit = ({
   setDataObject,
   syncMediaObject,
   selection,
+  actionsDisabled,
   bookId,
   bookTitle,
 }) => {
@@ -61,10 +62,7 @@ export const MediaEdit = ({
       </IconButton>
       <IconButton
         onClick={handleDeleteClick}
-        disabled={
-          Boolean(selection?.active) &&
-          (selection.busy || selection.selectedIds.size === 0)
-        }
+        disabled={actionsDisabled}
         aria-label="Delete"
       >
         <DeleteIcon />
@@ -81,6 +79,7 @@ MediaEdit.propTypes = {
   setDataObject: PropTypes.func.isRequired,
   syncMediaObject: PropTypes.func.isRequired,
   selection: PropTypes.object,
+  actionsDisabled: PropTypes.bool,
   bookId: PropTypes.string,
   bookTitle: PropTypes.string,
 };

@@ -16,6 +16,9 @@ export const MediaController = ({
   const [openDeleteAlert, setOpenDeleteAlert] = React.useState(false);
   const [openEditor, setOpenEditor] = React.useState(false);
   const greaterThanSmall = useMediaQuery(theme.breakpoints.up("sm"));
+  const actionsDisabled =
+    Boolean(selection?.active) &&
+    (selection.busy || !selection.selectedIds.has(dataObject._id));
 
   const handleStatusOnChange = (event, value) => {
     if (value === null) {
@@ -98,10 +101,7 @@ export const MediaController = ({
           value={selection?.active ? null : mediaObject.status}
           handleStatusOnChange={handleStatusOnChange}
           orientation={actionArea.orientation}
-          disabled={
-            Boolean(selection?.active) &&
-            (selection.busy || selection.selectedIds.size === 0)
-          }
+          disabled={actionsDisabled}
         />
         {actionArea.inLibrary ? (
           <MediaEdit
@@ -112,6 +112,7 @@ export const MediaController = ({
             setDataObject={setDataObject}
             syncMediaObject={syncMediaObject}
             selection={selection}
+            actionsDisabled={actionsDisabled}
             bookId={dataObject._id}
             bookTitle={dataObject.title}
           />

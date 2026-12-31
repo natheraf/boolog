@@ -67,6 +67,9 @@ export const TileCard = ({ data, keysData, actionArea, selection }) => {
   React.useEffect(() => clearLongPress, []);
 
   const handleTouchStart = (event) => {
+    if (!event.currentTarget.contains(event.target)) {
+      return;
+    }
     longPressFired.current = false;
     if (selection === undefined || selection.active) {
       return;
@@ -145,10 +148,10 @@ export const TileCard = ({ data, keysData, actionArea, selection }) => {
         }
       }}
       sx={
-        selection === undefined
+        selection === undefined || !selection.active
           ? undefined
           : {
-              cursor: selection.active ? "pointer" : "inherit",
+              cursor: "pointer",
               WebkitUserSelect: "none",
               userSelect: "none",
               WebkitTouchCallout: "none",
