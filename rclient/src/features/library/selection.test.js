@@ -1,20 +1,11 @@
 import { act, renderHook } from "@testing-library/react";
-import {
-  selectAllIds,
-  toggleId,
-  toggleSectionIds,
-  useBookSelection,
-} from "./selection";
+import { toggleId, toggleSectionIds, useBookSelection } from "./selection";
 
 test("toggleId adds a missing id and removes a present one", () => {
   const selected = new Set(["a", "b"]);
   expect(toggleId(selected, "c")).toEqual(new Set(["a", "b", "c"]));
   expect(toggleId(selected, "a")).toEqual(new Set(["b"]));
   expect(selected).toEqual(new Set(["a", "b"]));
-});
-
-test("selectAllIds replaces the selection with exactly the given ids", () => {
-  expect(selectAllIds(["a", "b", "a"])).toEqual(new Set(["a", "b"]));
 });
 
 test("toggleSectionIds selects a whole section, then clears it on a second pass", () => {
@@ -44,19 +35,16 @@ test("activate turns selection mode on with an empty selection", () => {
   expect(result.current.selectedIds).toEqual(new Set());
 });
 
-test("the hook composes toggle, selectAll, and selectSection", () => {
+test("the hook composes toggle and selectSection", () => {
   const { result } = renderHook(() => useBookSelection());
   act(() => result.current.activate());
 
   act(() => result.current.toggle("a"));
-  act(() => result.current.toggle("b"));
+  act(() => result.current.selectSection(["a", "b"]));
   expect(result.current.selectedIds).toEqual(new Set(["a", "b"]));
 
-  act(() => result.current.selectAll(["a", "b", "c"]));
-  expect(result.current.selectedIds).toEqual(new Set(["a", "b", "c"]));
-
-  act(() => result.current.selectSection(["b"]));
-  expect(result.current.selectedIds).toEqual(new Set(["a", "c"]));
+  act(() => result.current.selectSection(["a", "b"]));
+  expect(result.current.selectedIds).toEqual(new Set());
 });
 
 test("deselecting the last book exits selection mode", () => {

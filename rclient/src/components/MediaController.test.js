@@ -121,6 +121,17 @@ test("selection mode disables status and delete while busy", async () => {
   expect(screen.getByRole("button", { name: "Delete" })).toBeDisabled();
 });
 
+test("selection mode disables actions on cards whose book is not selected", async () => {
+  await renderController(makeSelection({ selectedIds: new Set(["other"]) }));
+  for (const name of ["Reading", "Paused", "Dropped", "Planning", "Finished"]) {
+    expect(screen.getByRole("button", { name })).toBeDisabled();
+  }
+  expect(screen.getByRole("button", { name: "Delete" })).toBeDisabled();
+  expect(
+    screen.getByRole("checkbox", { name: "Select Test Book" })
+  ).toBeEnabled();
+});
+
 test("the action-bar checkbox toggles the book", async () => {
   const selection = makeSelection({ selectedIds: new Set() });
   await renderController(selection);
