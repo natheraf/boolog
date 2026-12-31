@@ -11,6 +11,8 @@ import {
   AccordionDetails,
   AccordionSummary,
   Box,
+  Button,
+  Checkbox,
   Collapse,
   Fade,
   Grid,
@@ -26,6 +28,7 @@ import PauseIcon from "@mui/icons-material/Pause";
 import StopIcon from "@mui/icons-material/Stop";
 import PlaylistAddIcon from "@mui/icons-material/PlaylistAdd";
 import DoneIcon from "@mui/icons-material/Done";
+import ChecklistIcon from "@mui/icons-material/Checklist";
 import { useTheme } from "@emotion/react";
 import { CollapsibleFab } from "../components/CollapsibleFab";
 import { CreateBook } from "./CreateBook";
@@ -48,6 +51,9 @@ import {
   defaultShelfSorts,
   sortLibraryBooks,
 } from "../features/library/bookSort";
+import { SelectionBar } from "../features/library/SelectionBar";
+import { bulkDelete, bulkSetStatus } from "../features/library/bulkActions";
+import { useBookSelection } from "../features/library/selection";
 import { goToAppPath } from "../utils/navigationUtils";
 
 export const BookLog = () => {
@@ -85,6 +91,18 @@ export const BookLog = () => {
   const [importingProgress, setImportingProgress] = React.useState({});
   const [importingSubtext, setImportingSubtext] = React.useState(new Set());
   const [showImportSample, setShowImportSample] = React.useState(false);
+  const {
+    active: selectionActive,
+    selectedIds,
+    activate,
+    deactivate,
+    toggle,
+    selectAll,
+    invert,
+    clear,
+    selectSection,
+  } = useBookSelection();
+  const [bulkBusy, setBulkBusy] = React.useState(false);
 
   const keysData = [
     { key: "title", label: "", variant: "h5" },
@@ -308,6 +326,70 @@ export const BookLog = () => {
     return res;
   }, [library, shelfSorts]);
 
+  const allBookIds = React.useMemo(
+    () =>
+      Object.values(sortedLibrary).flatMap((shelf) =>
+        shelf.items.map((item) => item._id)
+      ),
+    [sortedLibrary]
+  );
+
+  const tilesSelection = React.useMemo(
+    () => ({
+      active: selectionActive,
+      selectedIds,
+      onToggle: toggle,
+      onLongPress: activate,
+    }),
+    [selectionActive, selectedIds, toggle, activate]
+  );
+
+  React.useEffect(() => {
+    if (!selectionActive) {
+      return undefined;
+    }
+    const handleKeyDown = (event) => {
+      const target = event.target;
+      if (
+        target instanceof HTMLElement &&
+        target.closest(
+          'input:not([type="checkbox"]):not([type="radio"]), textarea, select, [contenteditable=\'true\'], [role=\'dialog\'], [role=\'menu\']'
+        )
+      ) {
+        return;
+      }
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "a") {
+        event.preventDefault();
+        selectAll(allBookIds);
+      } else if (event.key === "Escape") {
+        deactivate();
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [selectionActive, allBookIds, selectAll, deactivate]);
+
+  const handleBulkStatusChange = (status) => {
+    setBulkBusy(true);
+    bulkSetStatus([...selectedIds], status, indexedDBBooksInterface)
+      .catch((error) => console.log(error))
+      .finally(() => {
+        setBulkBusy(false);
+        loadLibrary();
+      });
+  };
+
+  const handleBulkDelete = () => {
+    setBulkBusy(true);
+    bulkDelete([...selectedIds], indexedDBBooksInterface)
+      .catch((error) => console.log(error))
+      .finally(() => {
+        setBulkBusy(false);
+        deactivate();
+        loadLibrary();
+      });
+  };
+
   if (isLoading) {
     return (
       <Fade in={true} timeout={1000}>
@@ -402,86 +484,142 @@ export const BookLog = () => {
           key={epub.entryId}
         />
       ) : (
-        <Stack onDrop={handleDrop} onDragOver={handleDragOver}>
-          {showImportSample ? (
-            <Fade timeout={2000} in={true}>
-              <Typography
-                sx={{
-                  alignSelf: "center",
-                  padding: 1,
-                  color: theme.palette.primary.main,
-                  cursor: "pointer",
-                }}
-                onClick={importSampleBook}
+        <>
+          <Stack
+            onDrop={handleDrop}
+            onDragOver={handleDragOver}
+            sx={{ pb: selectionActive ? 9 : 0 }}
+          >
+            <Stack direction="row" justifyContent="flex-end" sx={{ px: 1, pt: 1 }}>
+              <Button
+                onClick={selectionActive ? deactivate : () => activate()}
+                startIcon={<ChecklistIcon />}
+                aria-pressed={selectionActive}
               >
-                Start with a sample book
-              </Typography>
-            </Fade>
-          ) : null}
-          {statuses.map((obj, index) => (
-            <Slide
-              key={obj.status}
-              timeout={(100 * index + 300) * theme.transitions.reduceMotion}
-              in={true}
-            >
-              <Accordion
-                expanded={expanded[obj.status]}
-                slots={{ transition: Collapse }}
-                slotProps={{
-                  transition: { timeout: 400 * theme.transitions.reduceMotion },
-                }}
-                onChange={(_event, isExpanded) => {
-                  setExpanded((prev) => ({
-                    ...prev,
-                    [obj.status]: isExpanded,
-                  }));
-                }}
-              >
-                <AccordionSummary
-                  aria-controls={obj.label}
-                  expandIcon={<ExpandMoreIcon />}
+                {selectionActive ? "Done" : "Select"}
+              </Button>
+            </Stack>
+            {showImportSample ? (
+              <Fade timeout={2000} in={true}>
+                <Typography
+                  sx={{
+                    alignSelf: "center",
+                    padding: 1,
+                    color: theme.palette.primary.main,
+                    cursor: "pointer",
+                  }}
+                  onClick={importSampleBook}
                 >
-                  <Stack
-                    direction="row"
-                    alignItems={"center"}
-                    sx={{ width: "100%" }}
+                  Start with a sample book
+                </Typography>
+              </Fade>
+            ) : null}
+            {statuses.map((obj, index) => {
+              const sectionIds = sortedLibrary[obj.status].items.map(
+                (item) => item._id
+              );
+              const selectedInSection = sectionIds.filter((id) =>
+                selectedIds.has(id)
+              );
+              return (
+                <Slide
+                  key={obj.status}
+                  timeout={(100 * index + 300) * theme.transitions.reduceMotion}
+                  in={true}
+                >
+                  <Accordion
+                    expanded={expanded[obj.status]}
+                    slots={{ transition: Collapse }}
+                    slotProps={{
+                      transition: { timeout: 400 * theme.transitions.reduceMotion },
+                    }}
+                    onChange={(_event, isExpanded) => {
+                      setExpanded((prev) => ({
+                        ...prev,
+                        [obj.status]: isExpanded,
+                      }));
+                    }}
                   >
-                    <Stack direction="row" spacing={2} alignItems={"center"}>
-                      {obj.labelIcon}
-                      <Typography variant="h5">{obj.label}</Typography>
-                    </Stack>
-                    {expanded[obj.status] ? (
+                    <AccordionSummary
+                      aria-controls={obj.label}
+                      expandIcon={<ExpandMoreIcon />}
+                    >
                       <Stack
                         direction="row"
-                        spacing={1}
-                        alignItems="center"
-                        sx={{ ml: "auto" }}
-                        onClick={(event) => event.stopPropagation()}
+                        alignItems={"center"}
+                        sx={{ width: "100%" }}
                       >
-                        <Typography>Sort by:</Typography>
-                        <LibrarySort
-                          sort={shelfSorts[obj.status]}
-                          setSort={(newSort) =>
-                            handleShelfSortChange(obj.status, newSort)
-                          }
-                        />
+                        <Stack direction="row" spacing={2} alignItems={"center"}>
+                          {obj.labelIcon}
+                          <Typography variant="h5">{obj.label}</Typography>
+                          {selectionActive ? (
+                            <Checkbox
+                              inputProps={{
+                                "aria-label": `Select all in ${obj.label}`,
+                              }}
+                              checked={
+                                sectionIds.length > 0 &&
+                                selectedInSection.length === sectionIds.length
+                              }
+                              indeterminate={
+                                selectedInSection.length > 0 &&
+                                selectedInSection.length < sectionIds.length
+                              }
+                              disabled={sectionIds.length === 0}
+                              onClick={(event) => event.stopPropagation()}
+                              onKeyDown={(event) => event.stopPropagation()}
+                              onChange={() => selectSection(sectionIds)}
+                            />
+                          ) : null}
+                        </Stack>
+                        {expanded[obj.status] ? (
+                          <Stack
+                            direction="row"
+                            spacing={1}
+                            alignItems="center"
+                            sx={{ ml: "auto" }}
+                            onClick={(event) => event.stopPropagation()}
+                          >
+                            <Typography>Sort by:</Typography>
+                            <LibrarySort
+                              sort={shelfSorts[obj.status]}
+                              setSort={(newSort) =>
+                                handleShelfSortChange(obj.status, newSort)
+                              }
+                            />
+                          </Stack>
+                        ) : null}
                       </Stack>
-                    ) : null}
-                  </Stack>
-                </AccordionSummary>
-                <AccordionDetails>
-                  <Paper elevation={0} sx={{ p: 2 }}>
-                    <Tiles
-                      objectArray={sortedLibrary[obj.status]}
-                      keysData={keysData}
-                      actionArea={actionArea}
-                    />
-                  </Paper>
-                </AccordionDetails>
-              </Accordion>
-            </Slide>
-          ))}
-        </Stack>
+                    </AccordionSummary>
+                    <AccordionDetails>
+                      <Paper elevation={0} sx={{ p: 2 }}>
+                        <Tiles
+                          objectArray={sortedLibrary[obj.status]}
+                          keysData={keysData}
+                          actionArea={actionArea}
+                          selection={tilesSelection}
+                        />
+                      </Paper>
+                    </AccordionDetails>
+                  </Accordion>
+                </Slide>
+              );
+            })}
+          </Stack>
+          {selectionActive ? (
+            <SelectionBar
+              selectedCount={selectedIds.size}
+              totalCount={allBookIds.length}
+              statuses={statuses}
+              onSelectAll={() => selectAll(allBookIds)}
+              onInvert={() => invert(allBookIds)}
+              onClear={clear}
+              onStatusChange={handleBulkStatusChange}
+              onDelete={handleBulkDelete}
+              busy={bulkBusy}
+            />
+          ) : null}
+        </>
       )}
     </>
   );

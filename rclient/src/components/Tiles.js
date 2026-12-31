@@ -4,7 +4,7 @@ import { Grid, Grow, Paper, useMediaQuery } from "@mui/material";
 import PropTypes from "prop-types";
 import { TileCard } from "./TileCard";
 
-export const Tiles = ({ objectArray, keysData, actionArea, size }) => {
+export const Tiles = ({ objectArray, keysData, actionArea, size, selection }) => {
   const theme = useTheme();
   const greaterThanMid = useMediaQuery(theme.breakpoints.up("md"));
   const [sizeProfiles, setSizeProfiles] = React.useState(() => {
@@ -40,6 +40,7 @@ export const Tiles = ({ objectArray, keysData, actionArea, size }) => {
                 data={dataObject}
                 keysData={keysData}
                 actionArea={actionArea}
+                selection={selection}
               />
             </Paper>
           </Grow>
@@ -54,4 +55,5 @@ Tiles.propTypes = {
   keysData: PropTypes.array.isRequired,
   actionArea: PropTypes.object,
   size: PropTypes.string,
+  selection: PropTypes.object,
 };
