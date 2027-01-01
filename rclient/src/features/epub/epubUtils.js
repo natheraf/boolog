@@ -208,7 +208,6 @@ export const processEpub = (epubObject) => {
     if (body === null) {
       continue;
     }
-    // XML-parsed chapters serialize empty elements as <div/>, and HTML parsers read that as an open tag and swallow the rest of the chapter.
     const pageContent = document.createElement("div");
     pageContent.id = "inner-content";
     pageContent.innerHTML = DOMPurify.sanitize(
