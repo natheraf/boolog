@@ -51,9 +51,9 @@ require("./mongo/routes/lists.routes")(app);
 require("./mongo/routes/generic.routes")(app);
 require("./mongo/routes/resources.routes")(app);
 require("./qdrant/routes/epub.routes")(app);
-app.use("/jsdoc-front", express.static("../rclient/jsdoc/out"));
-app.use("/jsdoc-back", express.static("../server/jsdoc/out"));
-app.use(express.static("../rclient/build"));
+app.use("/jsdoc-front", express.static(path.join(__dirname, "../rclient/jsdoc/out")));
+app.use("/jsdoc-back", express.static(path.join(__dirname, "../server/jsdoc/out")));
+app.use(express.static(path.join(__dirname, "../rclient/build")));
 
 const port = process.env.PORT || 8080;
 
@@ -66,8 +66,13 @@ used for development.
 if (process.argv.includes("dev")) {
   app.listen(port, () => console.log(`Express Server on port ${port}`));
 } else {
-  // app.get("*", (_, res) => {
-  //   res.sendFile(path.join(__dirname, "../rclient/build/index.html"));
-  // });
+  app.get("*", (req, res) => {
+    if (req.path.startsWith("/api")) {
+      return res.status(404).json({ message: "Not Found" });
+    }
+    res.sendFile(path.join(__dirname, "../rclient/build/index.html"), (err) => {
+      if (err) res.status(404).end();
+    });
+  });
   app.listen(port, () => console.log(`Express Server on port ${port}`));
 }
