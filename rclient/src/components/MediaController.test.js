@@ -17,11 +17,12 @@ const makeApi = () => ({
   deleteBook: jest.fn(),
 });
 
-const makeActionArea = (api) => ({
+const makeActionArea = (api, overrides = {}) => ({
   api,
   mediaUniqueIdentifier: ["_id", "xId"],
   orientation: "horizontal",
   inLibrary: true,
+  ...overrides,
 });
 
 const makeSelection = (overrides = {}) => ({
@@ -34,7 +35,7 @@ const makeSelection = (overrides = {}) => ({
   ...overrides,
 });
 
-const renderController = async (selection) => {
+const renderController = async (selection, actionAreaOverrides = {}) => {
   const api = makeApi();
   const setDataObject = jest.fn();
   const utils = render(
@@ -46,7 +47,7 @@ const renderController = async (selection) => {
           status: "Reading",
           cover_url: null,
         }}
-        actionArea={makeActionArea(api)}
+        actionArea={makeActionArea(api, actionAreaOverrides)}
         setDataObject={setDataObject}
         selection={selection}
       />
@@ -75,6 +76,19 @@ test("normal mode edits a single book through the API", async () => {
     expect.objectContaining({ status: "Paused" }),
     "_id"
   );
+});
+
+test("normal mode status change asks the library to refresh its grouping", async () => {
+  const onBookStatusChanged = jest.fn();
+  const { api } = await renderController(undefined, { onBookStatusChanged });
+
+  fireEvent.click(screen.getByRole("button", { name: "Paused" }));
+  await act(async () => {
+    await Promise.resolve();
+  });
+
+  expect(api.setBook).toHaveBeenCalled();
+  expect(onBookStatusChanged).toHaveBeenCalledTimes(1);
 });
 
 test("selection mode shows the book checkbox and disables Edit", async () => {
