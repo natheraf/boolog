@@ -1,0 +1,7 @@
+{
+  "name": "boolog-epub-import-integrity",
+  "private": true,
+  "dependencies": {
+    "playwright-core": "1.66.1"
+  }
+}

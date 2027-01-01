@@ -1,0 +1,20 @@
+epub-import-integrity seed=1337 cases=152 failed=152
+  core: 120/120 failed
+  no-meta: 16/16 failed
+  no-ncx: 16/16 failed
+FIRST core-0 [core]: attachEndPage appended a duplicate end entry
+FIRST no-meta-0 [no-meta]: attachEndPage appended a duplicate end entry
+FIRST no-ncx-0 [no-ncx]: attachEndPage appended a duplicate end entry
+FAIL core-0 [core]: attachEndPage appended a duplicate end entry
+FAIL core-1 [core]: attachEndPage appended a duplicate end entry
+FAIL core-2 [core]: attachEndPage appended a duplicate end entry
+FAIL core-3 [core]: attachEndPage appended a duplicate end entry
+FAIL core-4 [core]: attachEndPage appended a duplicate end entry
+FAIL core-5 [core]: attachEndPage appended a duplicate end entry
+FAIL core-6 [core]: attachEndPage appended a duplicate end entry
+FAIL core-7 [core]: attachEndPage appended a duplicate end entry
+FAIL core-8 [core]: attachEndPage appended a duplicate end entry
+FAIL core-9 [core]: attachEndPage appended a duplicate end entry
+FAIL core-10 [core]: attachEndPage appended a duplicate end entry
+FAIL core-11 [core]: attachEndPage appended a duplicate end entry
+... 140 more failures

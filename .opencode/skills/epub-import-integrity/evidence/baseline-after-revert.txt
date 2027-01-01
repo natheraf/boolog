@@ -1,0 +1,4 @@
+epub-import-integrity seed=1337 cases=152 failed=0
+  core: 0/120 failed
+  no-meta: 0/16 failed
+  no-ncx: 0/16 failed
