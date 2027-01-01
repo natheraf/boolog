@@ -1,5 +1,7 @@
 process.env.JWT_SECRET_KEY = "authjwt-test-secret";
 
+require("../../tests/helpers/slowBufferShim");
+
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const { once } = require("node:events");
