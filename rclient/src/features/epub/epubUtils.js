@@ -56,6 +56,23 @@ const serializeChildrenAsHtml = (node) => {
   return html;
 };
 
+const resolveImageURL = (images, src, imageObjectURLs) => {
+  if (typeof src !== "string" || src === "") {
+    return null;
+  }
+  const cached = imageObjectURLs.get(src);
+  if (cached !== undefined) {
+    return cached;
+  }
+  const value = getEpubValueFromPath(images, src);
+  if (value === null || value === undefined) {
+    return null;
+  }
+  const url = URL.createObjectURL(value);
+  imageObjectURLs.set(src, url);
+  return url;
+};
+
 export const loadImages = (epubObject, spineIndex, imageObjectURLs) => {
   const pageHeight = window.innerHeight;
   const spine = epubObject.spine;
@@ -65,16 +82,16 @@ export const loadImages = (epubObject, spineIndex, imageObjectURLs) => {
   const imageElements = page.querySelectorAll("img, image");
   for (const element of imageElements) {
     const tag = element.tagName.toLowerCase();
-    let url;
     if (tag === "img") {
-      const src = element
-        .getAttribute("ogsrc")
-        ?.substring(element.getAttribute("ogsrc").startsWith("../") * 3);
-      url =
-        imageObjectURLs.get(src) ??
-        URL.createObjectURL(getEpubValueFromPath(images, src));
+      const ogsrc = element.getAttribute("ogsrc");
+      const src =
+        ogsrc === null ? null : ogsrc.substring(ogsrc.startsWith("../") * 3);
+      const url = resolveImageURL(images, src, imageObjectURLs);
+      if (url === null) {
+        element.remove();
+        continue;
+      }
       element.src = url;
-      imageObjectURLs.set(src, url);
       if (["DIV", "SECTION"].includes(element.parentElement.tagName)) {
         element.style.display = "block";
       }
@@ -89,11 +106,12 @@ export const loadImages = (epubObject, spineIndex, imageObjectURLs) => {
           src = element.getAttribute(key);
         }
       }
-      src = src?.substring(src.startsWith("../") * 3);
-      url =
-        imageObjectURLs.get(src) ??
-        URL.createObjectURL(getEpubValueFromPath(images, src));
-      imageObjectURLs.set(src, url);
+      src = src === null ? null : src.substring(src.startsWith("../") * 3);
+      const url = resolveImageURL(images, src, imageObjectURLs);
+      if (url === null) {
+        element.remove();
+        continue;
+      }
       element.setAttribute("href", url);
       element.style.height = "100%";
       element.style.width = "";
