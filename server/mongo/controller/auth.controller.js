@@ -140,6 +140,14 @@ exports.checkSignUpCode = (req, res, next) => {
   if (missing) {
     return res?.status(400).send(missing);
   }
+  if (
+    typeof req.body.verificationId !== "string" ||
+    typeof req.body.verificationCode !== "string"
+  ) {
+    return res.status(400).send({
+      message: "verificationId and verificationCode must be strings",
+    });
+  }
 
   getDatabase("authentication").then((db) => {
     db.collection("loginEmailCodes")
@@ -335,6 +343,14 @@ exports.checkPasswordlessCode = (req, res, next) => {
   ]);
   if (missing) {
     return res?.status(400).send(missing);
+  }
+  if (
+    typeof req.body.verificationId !== "string" ||
+    typeof req.body.verificationCode !== "string"
+  ) {
+    return res.status(400).send({
+      message: "verificationId and verificationCode must be strings",
+    });
   }
 
   getDatabase("authentication").then((db) => {
