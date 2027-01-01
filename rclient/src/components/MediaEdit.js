@@ -1,5 +1,5 @@
 import * as React from "react";
-import { Divider, IconButton, Stack, useMediaQuery } from "@mui/material";
+import { Checkbox, Divider, IconButton, Stack, useMediaQuery } from "@mui/material";
 import EditIcon from "@mui/icons-material/Edit";
 import DeleteIcon from "@mui/icons-material/Delete";
 import { useTheme } from "@emotion/react";
@@ -13,12 +13,24 @@ export const MediaEdit = ({
   openEditor,
   setDataObject,
   syncMediaObject,
+  selection,
+  actionsDisabled,
+  bookId,
+  bookTitle,
 }) => {
   const theme = useTheme();
   const greaterThanSmall = useMediaQuery(theme.breakpoints.up("sm"));
 
   const handleOpenEditor = () => {
     setOpenEditor(true);
+  };
+
+  const handleDeleteClick = () => {
+    if (selection?.active) {
+      selection.onBulkDelete();
+      return;
+    }
+    setOpenDeleteAlert(true);
   };
 
   return (
@@ -32,10 +44,27 @@ export const MediaEdit = ({
         key={mediaObject.id}
       />
       {greaterThanSmall ? <Divider orientation="vertical" flexItem /> : null}
-      <IconButton onClick={handleOpenEditor}>
+      {selection?.active ? (
+        <Checkbox
+          checked={selection.selectedIds.has(bookId)}
+          onChange={() => selection.onToggle(bookId)}
+          inputProps={{
+            "aria-label": `Select ${bookTitle ?? "book"}`,
+          }}
+        />
+      ) : null}
+      <IconButton
+        onClick={handleOpenEditor}
+        disabled={Boolean(selection?.active)}
+        aria-label="Edit"
+      >
         <EditIcon />
       </IconButton>
-      <IconButton onClick={() => setOpenDeleteAlert(true)}>
+      <IconButton
+        onClick={handleDeleteClick}
+        disabled={actionsDisabled}
+        aria-label="Delete"
+      >
         <DeleteIcon />
       </IconButton>
     </Stack>
@@ -49,4 +78,8 @@ MediaEdit.propTypes = {
   openEditor: PropTypes.bool.isRequired,
   setDataObject: PropTypes.func.isRequired,
   syncMediaObject: PropTypes.func.isRequired,
+  selection: PropTypes.object,
+  actionsDisabled: PropTypes.bool,
+  bookId: PropTypes.string,
+  bookTitle: PropTypes.string,
 };

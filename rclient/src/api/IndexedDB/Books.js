@@ -229,13 +229,13 @@ export const setBook = (data, key, localOnly) =>
         } else {
           openDatabase(getUserDB(), userDataDBVersion, (db) =>
             setBookHelper(db, data, key, localOnly)
-          ).then((res) => resolve(res));
+          ).then(resolve, reject);
         }
       });
     } else {
       openDatabase(getUserDB(), userDataDBVersion, (db) =>
         setBookHelper(db, data, key, localOnly)
-      ).then((res) => resolve(res));
+      ).then(resolve, reject);
     }
   });
 
@@ -258,9 +258,11 @@ const setBookHelper = (db, data, key, localOnly) =>
     const updatedBook = (event) => {
       console.log("updated book");
       if (localOnly !== true) {
-        syncMultipleToCloud([data]).then(() => {
-          resolve(event.target.result); // returns id of book
-        });
+        syncMultipleToCloud([data])
+          .then(() => {
+            resolve(event.target.result); // returns id of book
+          })
+          .catch(reject);
       } else {
         resolve(event.target.result);
       }
@@ -391,20 +393,25 @@ const deleteBookHelper = (db, obj, uid, localOnly) =>
     }
     request.onsuccess = (event) => {
       const data = event.target.result;
-      deleteFile(data.fileId).then(() =>
-        deleteAllEpubDataOfKey({ entryId: data._id }).then(() => {
-          const transaction = db.transaction(shelvesObjectStore, "readwrite");
-          const objectStore = transaction.objectStore(shelvesObjectStore);
-          const request = objectStore.delete(data._id);
-          request.onsuccess = () => {
-            if (localOnly !== true) {
-              data.deleted = true;
-              syncMultipleToCloud([data]);
-            }
-            resolve();
-          };
-        })
-      );
+      if (data === undefined) {
+        return resolve();
+      }
+      deleteFile(data.fileId)
+        .then(() =>
+          deleteAllEpubDataOfKey({ entryId: data._id }).then(() => {
+            const transaction = db.transaction(shelvesObjectStore, "readwrite");
+            const objectStore = transaction.objectStore(shelvesObjectStore);
+            const request = objectStore.delete(data._id);
+            request.onsuccess = () => {
+              if (localOnly !== true) {
+                data.deleted = true;
+                syncMultipleToCloud([data]);
+              }
+              resolve();
+            };
+          })
+        )
+        .catch(reject);
     };
   });
 
@@ -439,4 +446,5 @@ export const indexedDBBooksInterface = {
   getAllBooks,
   setBook,
   deleteBook,
+  syncMultipleToCloud,
 };

@@ -11,9 +11,22 @@ import { coercePublishYear } from "../features/library/publishYear";
 import LinkIcon from "@mui/icons-material/Link";
 import BookIcon from "@mui/icons-material/Book";
 
-export const TileCard = ({ data, keysData, actionArea }) => {
+const LONG_PRESS_MS = 500;
+const LONG_PRESS_MOVE_TOLERANCE_PX = 10;
+
+export const TileCard = ({ data, keysData, actionArea, selection }) => {
   const theme = useTheme();
   const [dataObject, setDataObject] = React.useState(data);
+  const [syncedSource, setSyncedSource] = React.useState(data);
+  if (syncedSource !== data) {
+    setSyncedSource(data);
+    setDataObject(data);
+  }
+  const longPressTimer = React.useRef(null);
+  const longPressFired = React.useRef(false);
+  const touchStartPoint = React.useRef(null);
+  const isSelected =
+    selection?.active && selection.selectedIds.has(dataObject._id);
 
   const isDisplayable = (value) =>
     (typeof value === "string" && value.trim() !== "") ||
@@ -49,6 +62,79 @@ export const TileCard = ({ data, keysData, actionArea }) => {
     }
   };
 
+  const clearLongPress = () => {
+    if (longPressTimer.current !== null) {
+      clearTimeout(longPressTimer.current);
+      longPressTimer.current = null;
+    }
+  };
+
+  React.useEffect(() => clearLongPress, []);
+
+  const handleTouchStart = (event) => {
+    if (!event.currentTarget.contains(event.target)) {
+      return;
+    }
+    longPressFired.current = false;
+    if (selection === undefined || selection.active) {
+      return;
+    }
+    if (
+      event.target.closest(
+        "button, a, input, select, textarea, [role='button']"
+      )
+    ) {
+      return;
+    }
+    const touch = event.touches[0];
+    touchStartPoint.current = { x: touch.clientX, y: touch.clientY };
+    clearLongPress();
+    longPressTimer.current = setTimeout(() => {
+      longPressFired.current = true;
+      selection.onLongPress();
+    }, LONG_PRESS_MS);
+  };
+
+  const handleTouchMove = (event) => {
+    if (touchStartPoint.current === null) {
+      return;
+    }
+    const touch = event.touches[0];
+    const moved = Math.hypot(
+      touch.clientX - touchStartPoint.current.x,
+      touch.clientY - touchStartPoint.current.y
+    );
+    if (moved > LONG_PRESS_MOVE_TOLERANCE_PX) {
+      clearLongPress();
+      touchStartPoint.current = null;
+    }
+  };
+
+  const handleTouchEnd = () => {
+    clearLongPress();
+    touchStartPoint.current = null;
+  };
+
+  const handleContainerClick = () => {
+    if (longPressFired.current) {
+      longPressFired.current = false;
+      return;
+    }
+    if (selection?.active) {
+      selection.onToggle(dataObject._id);
+    }
+  };
+
+  const handleCoverClick = () => {
+    if (longPressFired.current || selection?.active) {
+      return;
+    }
+    handleImageOnClick(
+      dataObject._id,
+      dataObject?.[actionArea?.imageOnClickKey]
+    );
+  };
+
   return (
     <Grid
       container
@@ -56,6 +142,26 @@ export const TileCard = ({ data, keysData, actionArea }) => {
       justifyContent={"space-evenly"}
       alignItems={"center"}
       gap={2}
+      onClick={handleContainerClick}
+      onTouchStart={handleTouchStart}
+      onTouchMove={handleTouchMove}
+      onTouchEnd={handleTouchEnd}
+      onTouchCancel={handleTouchEnd}
+      onContextMenu={(event) => {
+        if (longPressTimer.current !== null) {
+          event.preventDefault();
+        }
+      }}
+      sx={
+        selection === undefined || !selection.active
+          ? undefined
+          : {
+              cursor: "pointer",
+              WebkitUserSelect: "none",
+              userSelect: "none",
+              WebkitTouchCallout: "none",
+            }
+      }
     >
       <Grid item sx={{ width: "25%" }}>
         <Box
@@ -65,12 +171,7 @@ export const TileCard = ({ data, keysData, actionArea }) => {
               ? "pointer"
               : "inherit",
           }}
-          onClick={() =>
-            handleImageOnClick(
-              dataObject._id,
-              dataObject?.[actionArea?.imageOnClickKey]
-            )
-          }
+          onClick={handleCoverClick}
         >
           <Box
             component="img"
@@ -111,6 +212,7 @@ export const TileCard = ({ data, keysData, actionArea }) => {
               return null;
             }
             return obj.key === "title" &&
+              !selection?.active &&
               dataObject.read_link !== undefined &&
               dataObject.read_link.length > 0 ? (
               <Typography
@@ -145,12 +247,26 @@ export const TileCard = ({ data, keysData, actionArea }) => {
       {actionArea ? (
         <Paper
           elevation={0}
-          sx={actionArea.orientation === "horizontal" ? { width: "100%" } : {}}
+          onClick={(event) => event.stopPropagation()}
+          sx={{
+            ...(actionArea.orientation === "horizontal"
+              ? { width: "100%" }
+              : {}),
+            ...(isSelected
+              ? {
+                  bgcolor:
+                    theme.palette.mode === "dark"
+                      ? theme.palette.secondary.dark
+                      : theme.palette.secondary.light,
+                }
+              : {}),
+          }}
         >
           <MediaController
             dataObject={dataObject}
             actionArea={actionArea}
             setDataObject={setDataObject}
+            selection={selection}
           />
         </Paper>
       ) : null}
@@ -162,4 +278,13 @@ TileCard.propTypes = {
   data: PropTypes.object.isRequired,
   keysData: PropTypes.array.isRequired,
   actionArea: PropTypes.object,
+  selection: PropTypes.exact({
+    active: PropTypes.bool.isRequired,
+    selectedIds: PropTypes.instanceOf(Set).isRequired,
+    onToggle: PropTypes.func.isRequired,
+    onLongPress: PropTypes.func.isRequired,
+    onBulkStatusChange: PropTypes.func.isRequired,
+    onBulkDelete: PropTypes.func.isRequired,
+    busy: PropTypes.bool.isRequired,
+  }),
 };

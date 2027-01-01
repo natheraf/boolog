@@ -4,24 +4,44 @@ import { DeleteMediaDialog } from "./DeleteMediaDialog";
 import { useTheme } from "@emotion/react";
 import { MediaStatus } from "./MediaStatus";
 import { MediaEdit } from "./MediaEdit";
+import { AlertsContext } from "../context/Alerts";
 
-export const MediaController = ({ dataObject, actionArea, setDataObject }) => {
+export const MediaController = ({
+  dataObject,
+  actionArea,
+  setDataObject,
+  selection,
+}) => {
   const theme = useTheme();
+  const addAlert = React.useContext(AlertsContext).addAlert;
   const [mediaObject, setMediaObject] = React.useState({ status: null });
   const [openDeleteAlert, setOpenDeleteAlert] = React.useState(false);
   const [openEditor, setOpenEditor] = React.useState(false);
   const greaterThanSmall = useMediaQuery(theme.breakpoints.up("sm"));
+  const actionsDisabled =
+    Boolean(selection?.active) &&
+    (selection.busy || !selection.selectedIds.has(dataObject._id));
 
   const handleStatusOnChange = (event, value) => {
     if (value === null) {
       return;
-    } else {
-      mediaObject.status = value;
-      actionArea.api.setBook(mediaObject, "_id").then((id) => {
+    }
+    if (selection?.active) {
+      selection.onBulkStatusChange(value);
+      return;
+    }
+    mediaObject.status = value;
+    actionArea.api
+      .setBook(mediaObject, "_id")
+      .then((id) => {
         mediaObject._id = id;
         syncMediaObject();
+        actionArea.onBookStatusChanged?.();
+      })
+      .catch((error) => {
+        console.log(error);
+        addAlert("Could not update the status of this book.", "error");
       });
-    }
   };
 
   /**
@@ -87,9 +107,10 @@ export const MediaController = ({ dataObject, actionArea, setDataObject }) => {
         gap={1}
       >
         <MediaStatus
-          mediaObject={mediaObject}
+          value={selection?.active ? null : mediaObject.status}
           handleStatusOnChange={handleStatusOnChange}
           orientation={actionArea.orientation}
+          disabled={actionsDisabled}
         />
         {actionArea.inLibrary ? (
           <MediaEdit
@@ -99,6 +120,10 @@ export const MediaController = ({ dataObject, actionArea, setDataObject }) => {
             openEditor={openEditor}
             setDataObject={setDataObject}
             syncMediaObject={syncMediaObject}
+            selection={selection}
+            actionsDisabled={actionsDisabled}
+            bookId={dataObject._id}
+            bookTitle={dataObject.title}
           />
         ) : null}
       </Grid>

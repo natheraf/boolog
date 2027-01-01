@@ -1,10 +1,12 @@
 import * as React from "react";
-import { render } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
+import "@testing-library/jest-dom";
 import { createTheme, ThemeProvider } from "@mui/material";
 import { MemoryRouter } from "react-router-dom";
 
 jest.mock("./MediaController", () => ({
-  MediaController: () => null,
+  MediaController: () =>
+    require("react").createElement("button", { type: "button" }, "status"),
 }));
 
 import { TileCard } from "./TileCard";
@@ -335,4 +337,162 @@ test("fuzz: displayable values render their row", () => {
     unmount();
   }
   expect(failures).toEqual([]);
+});
+const selectionKeysData = [{ key: "title", label: "", variant: "h5" }];
+
+const makeActionArea = () => ({
+  imageOnClickKey: "fileId",
+  imageOnClick: jest.fn(),
+  orientation: "vertical",
+});
+
+const renderSelectionCard = ({ actionArea, selection = {} } = {}) => {
+  const selectionProps = {
+    active: false,
+    selectedIds: new Set(),
+    onToggle: jest.fn(),
+    onLongPress: jest.fn(),
+    onBulkStatusChange: jest.fn(),
+    onBulkDelete: jest.fn(),
+    busy: false,
+    ...selection,
+  };
+  render(
+    <TileCard
+      data={{
+        _id: "book-1",
+        title: "Test Book",
+        cover_url: "/cover.jpg",
+        fileId: "file-1",
+      }}
+      keysData={selectionKeysData}
+      actionArea={actionArea}
+      selection={selectionProps}
+    />
+  );
+  return { selectionProps, actionArea };
+};
+
+const touchStartAt = (element, x = 5, y = 5) =>
+  fireEvent.touchStart(element, {
+    touches: [{ clientX: x, clientY: y }],
+  });
+
+describe("selection mode", () => {
+  beforeEach(() => {
+    jest.useFakeTimers();
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  test("long-press on the tile body enters selection mode after 500ms", () => {
+    const { selectionProps } = renderSelectionCard();
+    touchStartAt(screen.getByText("Test Book"));
+    jest.advanceTimersByTime(500);
+    expect(selectionProps.onLongPress).toHaveBeenCalledWith();
+  });
+
+  test("a press shorter than the threshold does nothing", () => {
+    const { selectionProps } = renderSelectionCard();
+    const title = screen.getByText("Test Book");
+    touchStartAt(title);
+    jest.advanceTimersByTime(300);
+    fireEvent.touchEnd(title);
+    jest.advanceTimersByTime(500);
+    expect(selectionProps.onLongPress).not.toHaveBeenCalled();
+  });
+
+  test("moving past the tolerance cancels the long-press", () => {
+    const { selectionProps } = renderSelectionCard();
+    const title = screen.getByText("Test Book");
+    touchStartAt(title, 0, 0);
+    fireEvent.touchMove(title, { touches: [{ clientX: 40, clientY: 40 }] });
+    jest.advanceTimersByTime(600);
+    expect(selectionProps.onLongPress).not.toHaveBeenCalled();
+  });
+
+  test("press-and-hold on a tile button does not enter selection mode", () => {
+    const { selectionProps } = renderSelectionCard({
+      actionArea: makeActionArea(),
+    });
+    const button = screen
+      .getByText("Test Book")
+      .closest(".MuiGrid-container")
+      .querySelector("button");
+    expect(button).not.toBeNull();
+    touchStartAt(button);
+    jest.advanceTimersByTime(600);
+    expect(selectionProps.onLongPress).not.toHaveBeenCalled();
+  });
+
+  test("the click synthesized after a long-press does not fire the cover action", () => {
+    const actionArea = makeActionArea();
+    const { selectionProps } = renderSelectionCard({ actionArea });
+    const cover = screen.getByAltText("cover for Test Book");
+    touchStartAt(screen.getByText("Test Book"));
+    jest.advanceTimersByTime(500);
+    expect(selectionProps.onLongPress).toHaveBeenCalledWith();
+    fireEvent.click(cover);
+    expect(actionArea.imageOnClick).not.toHaveBeenCalled();
+    fireEvent.click(cover);
+    expect(actionArea.imageOnClick).toHaveBeenCalledTimes(1);
+    expect(actionArea.imageOnClick).toHaveBeenCalledWith("book-1", "file-1");
+  });
+
+  test("in selection mode a plain click toggles without any long-press timer", () => {
+    const { selectionProps } = renderSelectionCard({
+      selection: { active: true },
+    });
+    touchStartAt(screen.getByText("Test Book"));
+    jest.advanceTimersByTime(600);
+    expect(selectionProps.onLongPress).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByText("Test Book"));
+    expect(selectionProps.onToggle).toHaveBeenCalledWith("book-1");
+  });
+
+  test("the action bar stays visible in selection mode", () => {
+    renderSelectionCard({
+      actionArea: makeActionArea(),
+      selection: { active: true },
+    });
+    expect(
+      screen.getByRole("button", { name: "status" })
+    ).toBeInTheDocument();
+  });
+
+  test("clicking inside the action bar does not toggle the row", () => {
+    const { selectionProps } = renderSelectionCard({
+      actionArea: makeActionArea(),
+      selection: { active: true },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "status" }));
+    expect(selectionProps.onToggle).not.toHaveBeenCalled();
+  });
+
+  test("no checkbox over the cover in selection mode", () => {
+    renderSelectionCard({
+      actionArea: makeActionArea(),
+      selection: { active: true },
+    });
+    expect(screen.queryByRole("checkbox")).toBeNull();
+  });
+});
+
+test("resyncs the displayed book when a new library snapshot replaces the data prop", () => {
+  const tree = (cover) => (
+    <ThemeProvider theme={theme}>
+      <MemoryRouter>
+        <TileCard
+          data={{ title: "Snapshot Book", cover_url: cover }}
+          keysData={keysData}
+        />
+      </MemoryRouter>
+    </ThemeProvider>
+  );
+  const { container, rerender } = render(tree("blob:first"));
+  expect(container.querySelector("img")).toHaveAttribute("src", "blob:first");
+  rerender(tree("blob:second"));
+  expect(container.querySelector("img")).toHaveAttribute("src", "blob:second");
 });

@@ -8,7 +8,7 @@ import {
   tileKey,
 } from "../features/library/regroupFlip";
 
-export const Tiles = ({ objectArray, keysData, actionArea, size }) => {
+export const Tiles = ({ objectArray, keysData, actionArea, size, selection }) => {
   const theme = useTheme();
   const flying = React.useContext(RegroupFlipContext);
   const greaterThanMid = useMediaQuery(theme.breakpoints.up("md"));
@@ -46,6 +46,7 @@ export const Tiles = ({ objectArray, keysData, actionArea, size }) => {
                   data={dataObject}
                   keysData={keysData}
                   actionArea={actionArea}
+                  selection={selection}
                 />
               </Paper>
             </Grow>
@@ -61,4 +62,5 @@ Tiles.propTypes = {
   keysData: PropTypes.array.isRequired,
   actionArea: PropTypes.object,
   size: PropTypes.string,
+  selection: PropTypes.object,
 };
