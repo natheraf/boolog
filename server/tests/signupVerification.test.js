@@ -151,7 +151,7 @@ test("checkcode completes the signup and the account signs in with its password"
   );
 });
 
-test("a wrong verification code is rejected", async () => {
+test("a wrong verification code is rejected and consumes the record", async () => {
   const { codeId } = await signupAndCaptureCode(
     "wrong-code@example.test",
     "wrong-code-pw"
@@ -162,6 +162,16 @@ test("a wrong verification code is rejected", async () => {
     localUserId: "local-user-1",
   });
   assert.equal(res.status, 401);
+
+  const db = await getDatabase("authentication");
+  const leftover = await db
+    .collection("loginEmailCodes")
+    .findOne({ email: "wrong-code@example.test" });
+  assert.equal(
+    leftover,
+    null,
+    "codes are single-shot: a wrong-code attempt consumes the record"
+  );
 });
 
 test("two concurrent submissions of the same code: exactly one succeeds", async () => {
@@ -226,6 +236,55 @@ test("passwordless checkcode consumes the code atomically under concurrency", as
   assert.equal(userCount, 1, "the account should be created exactly once");
 });
 
+test("an injected verificationId operator is rejected and consumes nothing", async () => {
+  await signupAndCaptureCode(
+    "injection-signup@example.test",
+    "injection-signup-pw"
+  );
+  const res = await post("/api/auth/signup/checkcode", {
+    verificationId: { $ne: "" },
+    verificationCode: "garbage",
+    localUserId: "local-user-1",
+  });
+  assert.equal(res.status, 400);
+  const db = await getDatabase("authentication");
+  const record = await db
+    .collection("loginEmailCodes")
+    .findOne({ email: "injection-signup@example.test" });
+  assert.ok(
+    record,
+    "a non-string verificationId must not reach the query or consume any record"
+  );
+});
+
+test("passwordless checkcode rejects an injected verificationId too", async () => {
+  const send = await post("/api/auth/passwordless/sendcode", {
+    email: "injection-passwordless@example.test",
+    role: "user",
+    active: true,
+    localUserId: "local-user-1",
+  });
+  assert.equal(
+    send.status,
+    200,
+    `sendcode failed: ${JSON.stringify(send.body)}`
+  );
+  const res = await post("/api/auth/passwordless/checkcode", {
+    verificationId: { $ne: "" },
+    verificationCode: "garbage",
+    localUserId: "local-user-1",
+  });
+  assert.equal(res.status, 400);
+  const db = await getDatabase("authentication");
+  const record = await db
+    .collection("loginEmailCodes")
+    .findOne({ email: "injection-passwordless@example.test" });
+  assert.ok(
+    record,
+    "a non-string verificationId must not reach the query or consume any record"
+  );
+});
+
 test("server startup keeps pending verifications and creates the TTL index", async () => {
   const run = promisify(execFile);
   const { stdout } = await run(
@@ -274,6 +333,48 @@ test(
     assert.ok(
       gone,
       "a record older than expireAfterSeconds should be removed by the TTL index"
+    );
+  }
+);
+
+test(
+  "a non-string verificationCode is rejected instead of crashing the server",
+  async () => {
+    const { codeId } = await signupAndCaptureCode(
+      "nonstring-code@example.test",
+      "nonstring-code-pw"
+    );
+    const res = await post("/api/auth/signup/checkcode", {
+      verificationId: codeId,
+      verificationCode: 123456,
+      localUserId: "local-user-1",
+    });
+    assert.equal(res.status, 400);
+
+    const db = await getDatabase("authentication");
+    const record = await db
+      .collection("loginEmailCodes")
+      .findOne({ email: "nonstring-code@example.test" });
+    assert.ok(
+      record,
+      "a non-string verificationCode must not consume the record"
+    );
+    const user = await db
+      .collection("loginInfo")
+      .findOne({ email: "nonstring-code@example.test" });
+    assert.equal(user, null, "no account may be created by a malformed checkcode");
+
+    const alive = await post("/api/auth/signup", {
+      name: "Still Alive",
+      email: "still-alive@example.test",
+      password: "still-alive-pw",
+      active: true,
+      localUserId: "local-user-1",
+    });
+    assert.equal(
+      alive.status,
+      200,
+      "the server must still be serving after a malformed checkcode"
     );
   }
 );
