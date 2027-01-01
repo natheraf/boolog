@@ -1,5 +1,10 @@
 const ROLES = ["super_admin", "admin", "user"];
 
+const roleRank = (role) => {
+  const index = ROLES.indexOf(role);
+  return index === -1 ? -1 : ROLES.length - 1 - index;
+};
+
 let connectionPromise = null;
 
 const connect = () => {
@@ -22,4 +27,4 @@ const connect = () => {
 const getDatabase = (dbName) =>
   connect().then((client) => client.db(dbName));
 
-module.exports = { getDatabase, ROLES };
+module.exports = { getDatabase, ROLES, roleRank };
