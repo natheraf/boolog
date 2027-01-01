@@ -26,8 +26,7 @@ module.exports = (drop) => {
             .drop()
             .then(() => {
               if (collectionName === "loginEmailCodes") {
-                // handled in dropLoginEmailCodes
-                return;
+                ensureLoginEmailCodeIndexes();
               } else if (collectionName === "loginInfo") {
                 db.collection(collectionName).createIndex({ email: 1 });
               } else if (databasesName === "userLists") {
@@ -48,20 +47,16 @@ module.exports = (drop) => {
     });
   }
 
-  async function dropLoginEmailCodes() {
-    const db = client.db("authentication");
-    const collections = ["loginEmailCodes"];
-    collections.forEach((collection) =>
-      db
-        .collection(collection)
-        .drop()
-        .then(() => {
-          db.collection(collection).createIndex({ email: 1 }, { unique: true });
-          db.collection(collection).createIndex({ codeId: 1 });
-        })
-    );
-    console.log("Dropped login email codes");
-  }
+  const ensureLoginEmailCodeIndexes = () => {
+    const collection = client
+      .db("authentication")
+      .collection("loginEmailCodes");
+    return Promise.all([
+      collection.createIndex({ email: 1 }, { unique: true }),
+      collection.createIndex({ codeId: 1 }),
+      collection.createIndex({ createdAt: 1 }, { expireAfterSeconds: 300 }),
+    ]);
+  };
 
   const databasesToCollections = [
     {
@@ -90,10 +85,11 @@ module.exports = (drop) => {
     dropAllCollectionsInDatabases(databasesToCollections);
   };
 
+  ensureLoginEmailCodeIndexes();
+
   createMissingCollections().then(() => {
     if (drop) {
       initialize();
     }
-    dropLoginEmailCodes();
   });
 };

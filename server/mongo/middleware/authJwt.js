@@ -89,6 +89,9 @@ const creatingAccountVerifyToken = (req, res, next) => {
   if (token === false) {
     clearSessionCookies(res, localUserId);
     removeSessionCookiesFromRequest(req, localUserId);
+    return res.status(403).send({
+      message: "Cookie tampered",
+    });
   }
 
   if (!token) {

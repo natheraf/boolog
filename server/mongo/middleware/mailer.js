@@ -63,17 +63,12 @@ const sendEmailAuthentication = (db, req) =>
                 body: req.body,
                 purpose: req.body.purpose,
                 info,
+                createdAt: new Date(),
               })
-              .then((insertRes) => {
-                setTimeout(
-                  () =>
-                    db.collection("loginEmailCodes").deleteOne({
-                      _id: insertRes.insertedId,
-                    }),
-                  1000 * 60 * 5 // 5 minutes
-                );
+              .then(() => {
                 resolve("Sent email verification link");
-              });
+              })
+              .catch(reject);
           })
       )
       .catch(reject);
