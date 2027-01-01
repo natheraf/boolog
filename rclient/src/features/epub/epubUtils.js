@@ -1,5 +1,60 @@
+import DOMPurify from "dompurify";
 import { getRelatorsLabelFromIdentifier } from "../../api/Local";
 import { handleSearchOnDocument } from "./domUtils";
+
+const CHAPTER_SANITIZE_CONFIG = {
+  USE_PROFILES: { html: true, svg: true, svgFilters: true, mathMl: true },
+  ADD_ATTR: ["nodeid", "ogsrc", "oghref", "linkto"],
+  FORBID_TAGS: ["form", "input", "button"],
+};
+
+const VOID_ELEMENTS = new Set([
+  "area",
+  "base",
+  "basefont",
+  "bgsound",
+  "br",
+  "col",
+  "embed",
+  "frame",
+  "hr",
+  "img",
+  "input",
+  "link",
+  "meta",
+  "param",
+  "source",
+  "track",
+  "wbr",
+]);
+
+const escapeHtmlText = (value) =>
+  value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+const serializeChildrenAsHtml = (node) => {
+  let html = "";
+  for (const child of node.childNodes) {
+    if (
+      child.nodeType === Node.TEXT_NODE ||
+      child.nodeType === Node.CDATA_SECTION_NODE
+    ) {
+      html += escapeHtmlText(child.data);
+    } else if (child.nodeType === Node.ELEMENT_NODE) {
+      const tag = child.tagName.toLowerCase();
+      let attributes = "";
+      for (const name of child.getAttributeNames()) {
+        attributes += ` ${name}="${escapeHtmlText(
+          child.getAttribute(name)
+        ).replace(/"/g, "&quot;")}"`;
+      }
+      html += `<${tag}${attributes}>`;
+      if (VOID_ELEMENTS.has(tag) === false) {
+        html += `${serializeChildrenAsHtml(child)}</${tag}>`;
+      }
+    }
+  }
+  return html;
+};
 
 export const loadImages = (epubObject, spineIndex, imageObjectURLs) => {
   const pageHeight = window.innerHeight;
@@ -149,10 +204,19 @@ export const processEpub = (epubObject) => {
       nodeIndex += 1;
     }
 
-    const nodes = page.querySelectorAll("img, image, a");
-    if (!nodes) {
+    const body = page.querySelector("body") ?? page.querySelector("section");
+    if (body === null) {
       continue;
     }
+    // XML-parsed chapters serialize empty elements as <div/>, and HTML parsers read that as an open tag and swallow the rest of the chapter.
+    const pageContent = document.createElement("div");
+    pageContent.id = "inner-content";
+    pageContent.innerHTML = DOMPurify.sanitize(
+      serializeChildrenAsHtml(body),
+      CHAPTER_SANITIZE_CONFIG
+    );
+
+    const nodes = pageContent.querySelectorAll("img, image, a");
     for (const node of nodes) {
       const tag = node.tagName.toLowerCase();
       if (tag === "img") {
@@ -175,13 +239,6 @@ export const processEpub = (epubObject) => {
         node.removeAttribute("href");
       }
     }
-    const body = page.querySelector("body") ?? page.querySelector("section");
-    if (body === null) {
-      continue;
-    }
-    const pageContent = document.createElement("div");
-    pageContent.id = "inner-content";
-    pageContent.innerHTML = body.innerHTML;
     const element = pageContent.outerHTML;
 
     if (item.hasOwnProperty("@_properties")) {
