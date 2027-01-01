@@ -32,6 +32,7 @@ export const MediaController = ({
     actionArea.api.setBook(mediaObject, "_id").then((id) => {
       mediaObject._id = id;
       syncMediaObject();
+      actionArea.onBookStatusChanged?.();
     });
   };
 

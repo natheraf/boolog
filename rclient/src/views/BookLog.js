@@ -96,6 +96,7 @@ export const BookLog = () => {
   const [bulkBusy, setBulkBusy] = React.useState(false);
   const [openBulkDelete, setOpenBulkDelete] = React.useState(false);
   const coverObjectUrls = React.useRef([]);
+  const libraryLoadTokenRef = React.useRef(0);
 
   const keysData = [
     { key: "title", label: "", variant: "h5" },
@@ -196,10 +197,23 @@ export const BookLog = () => {
   const handleOpenEpub = (id) => navigate(`/books/${id}`);
 
   const loadLibrary = React.useCallback(
-    () =>
-      getAllBooks()
+    () => {
+      // Overlapping loads can settle out of order; only the latest-started load may apply.
+      const token = ++libraryLoadTokenRef.current;
+      return getAllBooks()
         .then((res) =>
           addUrlsToLocalBooks(res).then((res) => {
+            if (token !== libraryLoadTokenRef.current) {
+              for (const item of res) {
+                if (
+                  typeof item.cover_url === "string" &&
+                  item.cover_url.startsWith("blob:")
+                ) {
+                  URL.revokeObjectURL(item.cover_url);
+                }
+              }
+              return;
+            }
             for (const url of coverObjectUrls.current) {
               URL.revokeObjectURL(url);
             }
@@ -229,7 +243,8 @@ export const BookLog = () => {
             "Unable to get library data. Please contact support@ericma.net",
             "error"
           );
-        }),
+        });
+    },
     [addAlert]
   );
 
@@ -241,6 +256,7 @@ export const BookLog = () => {
     imageOnClick: handleOpenEpub,
     imageOnClickKey: "fileId",
     onBookDeleted: loadLibrary,
+    onBookStatusChanged: loadLibrary,
   };
 
   const statuses = [
