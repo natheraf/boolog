@@ -17,6 +17,11 @@ const LONG_PRESS_MOVE_TOLERANCE_PX = 10;
 export const TileCard = ({ data, keysData, actionArea, selection }) => {
   const theme = useTheme();
   const [dataObject, setDataObject] = React.useState(data);
+  const [syncedSource, setSyncedSource] = React.useState(data);
+  if (syncedSource !== data) {
+    setSyncedSource(data);
+    setDataObject(data);
+  }
   const longPressTimer = React.useRef(null);
   const longPressFired = React.useRef(false);
   const touchStartPoint = React.useRef(null);

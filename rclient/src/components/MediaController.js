@@ -4,6 +4,7 @@ import { DeleteMediaDialog } from "./DeleteMediaDialog";
 import { useTheme } from "@emotion/react";
 import { MediaStatus } from "./MediaStatus";
 import { MediaEdit } from "./MediaEdit";
+import { AlertsContext } from "../context/Alerts";
 
 export const MediaController = ({
   dataObject,
@@ -12,6 +13,7 @@ export const MediaController = ({
   selection,
 }) => {
   const theme = useTheme();
+  const addAlert = React.useContext(AlertsContext).addAlert;
   const [mediaObject, setMediaObject] = React.useState({ status: null });
   const [openDeleteAlert, setOpenDeleteAlert] = React.useState(false);
   const [openEditor, setOpenEditor] = React.useState(false);
@@ -29,11 +31,17 @@ export const MediaController = ({
       return;
     }
     mediaObject.status = value;
-    actionArea.api.setBook(mediaObject, "_id").then((id) => {
-      mediaObject._id = id;
-      syncMediaObject();
-      actionArea.onBookStatusChanged?.();
-    });
+    actionArea.api
+      .setBook(mediaObject, "_id")
+      .then((id) => {
+        mediaObject._id = id;
+        syncMediaObject();
+        actionArea.onBookStatusChanged?.();
+      })
+      .catch((error) => {
+        console.log(error);
+        addAlert("Could not update the status of this book.", "error");
+      });
   };
 
   /**

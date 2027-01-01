@@ -396,20 +396,22 @@ const deleteBookHelper = (db, obj, uid, localOnly) =>
       if (data === undefined) {
         return resolve();
       }
-      deleteFile(data.fileId).then(() =>
-        deleteAllEpubDataOfKey({ entryId: data._id }).then(() => {
-          const transaction = db.transaction(shelvesObjectStore, "readwrite");
-          const objectStore = transaction.objectStore(shelvesObjectStore);
-          const request = objectStore.delete(data._id);
-          request.onsuccess = () => {
-            if (localOnly !== true) {
-              data.deleted = true;
-              syncMultipleToCloud([data]);
-            }
-            resolve();
-          };
-        })
-      );
+      deleteFile(data.fileId)
+        .then(() =>
+          deleteAllEpubDataOfKey({ entryId: data._id }).then(() => {
+            const transaction = db.transaction(shelvesObjectStore, "readwrite");
+            const objectStore = transaction.objectStore(shelvesObjectStore);
+            const request = objectStore.delete(data._id);
+            request.onsuccess = () => {
+              if (localOnly !== true) {
+                data.deleted = true;
+                syncMultipleToCloud([data]);
+              }
+              resolve();
+            };
+          })
+        )
+        .catch(reject);
     };
   });
 
