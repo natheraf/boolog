@@ -3,6 +3,7 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import "@testing-library/jest-dom";
 import { createTheme, ThemeProvider } from "@mui/material";
 
+import { AlertsContext } from "../context/Alerts";
 import { MediaController } from "./MediaController";
 
 jest.mock("../views/CreateBook", () => ({ CreateBook: () => null }));
@@ -38,25 +39,28 @@ const makeSelection = (overrides = {}) => ({
 const renderController = async (selection, actionAreaOverrides = {}) => {
   const api = makeApi();
   const setDataObject = jest.fn();
+  const addAlert = jest.fn();
   const utils = render(
     <ThemeProvider theme={theme}>
-      <MediaController
-        dataObject={{
-          _id: "book-1",
-          title: "Test Book",
-          status: "Reading",
-          cover_url: null,
-        }}
-        actionArea={makeActionArea(api, actionAreaOverrides)}
-        setDataObject={setDataObject}
-        selection={selection}
-      />
+      <AlertsContext.Provider value={{ addAlert }}>
+        <MediaController
+          dataObject={{
+            _id: "book-1",
+            title: "Test Book",
+            status: "Reading",
+            cover_url: null,
+          }}
+          actionArea={makeActionArea(api, actionAreaOverrides)}
+          setDataObject={setDataObject}
+          selection={selection}
+        />
+      </AlertsContext.Provider>
     </ThemeProvider>
   );
   await act(async () => {
     await Promise.resolve();
   });
-  return { ...utils, api, setDataObject };
+  return { ...utils, api, setDataObject, addAlert };
 };
 
 test("normal mode edits a single book through the API", async () => {
@@ -89,6 +93,22 @@ test("normal mode status change asks the library to refresh its grouping", async
 
   expect(api.setBook).toHaveBeenCalled();
   expect(onBookStatusChanged).toHaveBeenCalledTimes(1);
+});
+
+test("normal mode status change failure surfaces an alert", async () => {
+  const { api, addAlert } = await renderController(undefined);
+  api.setBook.mockRejectedValue(new Error("offline"));
+
+  fireEvent.click(screen.getByRole("button", { name: "Paused" }));
+  await act(async () => {
+    await Promise.resolve();
+  });
+
+  expect(addAlert).toHaveBeenCalledTimes(1);
+  expect(addAlert).toHaveBeenCalledWith(
+    expect.stringContaining("status"),
+    "error"
+  );
 });
 
 test("selection mode shows the book checkbox and disables Edit", async () => {

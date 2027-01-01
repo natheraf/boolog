@@ -479,3 +479,20 @@ describe("selection mode", () => {
     expect(screen.queryByRole("checkbox")).toBeNull();
   });
 });
+
+test("resyncs the displayed book when a new library snapshot replaces the data prop", () => {
+  const tree = (cover) => (
+    <ThemeProvider theme={theme}>
+      <MemoryRouter>
+        <TileCard
+          data={{ title: "Snapshot Book", cover_url: cover }}
+          keysData={keysData}
+        />
+      </MemoryRouter>
+    </ThemeProvider>
+  );
+  const { container, rerender } = render(tree("blob:first"));
+  expect(container.querySelector("img")).toHaveAttribute("src", "blob:first");
+  rerender(tree("blob:second"));
+  expect(container.querySelector("img")).toHaveAttribute("src", "blob:second");
+});

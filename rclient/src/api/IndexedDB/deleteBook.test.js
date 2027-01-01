@@ -73,3 +73,11 @@ test("deleting an existing book removes its file and reading data", async () => 
     entryId: "book-1",
   });
 });
+
+test("a book whose file deletion fails rejects instead of hanging", async () => {
+  mockDbWithRecord({ _id: "book-1", fileId: "file-1" });
+  deleteFile.mockRejectedValue(new Error("file delete failed"));
+  await expect(
+    deleteBook({ _id: "book-1" }, "_id", true)
+  ).rejects.toThrow("file delete failed");
+});
