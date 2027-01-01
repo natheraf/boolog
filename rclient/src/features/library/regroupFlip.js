@@ -2,6 +2,7 @@ import * as React from "react";
 import { useTheme } from "@emotion/react";
 
 const FLIP_DURATION_MS = 400;
+const SETTLE_DEBOUNCE_MS = 100;
 
 export const RegroupFlipContext = React.createContext(null);
 
@@ -100,17 +101,6 @@ const readSnapshot = (container) => {
   return { tiles, sections, tileSection };
 };
 
-const animateEl = (el, dx, dy, duration) => {
-  el.getAnimations().forEach((animation) => animation.cancel());
-  el.animate(
-    [
-      { transform: `translate(${dx}px, ${dy}px)` },
-      { transform: "translate(0, 0)" },
-    ],
-    { duration, easing: "cubic-bezier(0.4, 0, 0.2, 1)" }
-  );
-};
-
 export const useRegroupFlip = ({
   library,
   sortedLibrary,
@@ -122,32 +112,159 @@ export const useRegroupFlip = ({
   const prevLibraryRef = React.useRef(null);
   const prevSnapRef = React.useRef(null);
   const prevExpandedRef = React.useRef(expanded);
+  const flipAnimationsRef = React.useRef(new Set());
+  const settleTimerRef = React.useRef(0);
+  const motionWindowRef = React.useRef(false);
+  const settleListenerRef = React.useRef(null);
 
   const movedKeys = React.useMemo(
     () => computeMovedKeys(prevLibraryRef.current, library),
     [library]
   );
 
+  React.useEffect(
+    () => () => {
+      const listener = settleListenerRef.current;
+      if (listener !== null) {
+        listener.container.removeEventListener(
+          "transitionend",
+          listener.handler,
+          true
+        );
+        listener.observer.disconnect();
+        settleListenerRef.current = null;
+      }
+      window.clearTimeout(settleTimerRef.current);
+      for (const animation of flipAnimationsRef.current) {
+        animation.cancel();
+      }
+      flipAnimationsRef.current.clear();
+    },
+    []
+  );
+
   React.useLayoutEffect(() => {
     const container = containerRef.current;
-    if (container === null) {
-      return;
+    if (container === null) return;
+
+    const settleSnapshot = () => {
+      // A failed check re-arms itself: Collapse expand ends in transitioncancel,
+      // so transitionend events alone can leave the window stuck open.
+      if (flipAnimationsRef.current.size > 0) {
+        scheduleSettle();
+        return;
+      }
+      const moving = container.querySelectorAll(
+        ":scope > .MuiAccordion-root, .MuiCollapse-root"
+      );
+      for (const el of moving) {
+        if (el.getAnimations().length > 0) {
+          scheduleSettle();
+          return;
+        }
+        // MUI shows neither entered nor hidden on a mid-transition Collapse root,
+        // including the gaps before/after its transition is enumerated.
+        if (
+          el.matches(".MuiCollapse-root") &&
+          !el.classList.contains("MuiCollapse-entered") &&
+          !el.classList.contains("MuiCollapse-hidden")
+        ) {
+          scheduleSettle();
+          return;
+        }
+      }
+      prevSnapRef.current = { snap: readSnapshot(container), settled: true };
+      motionWindowRef.current = false;
+    };
+
+    const scheduleSettle = () => {
+      window.clearTimeout(settleTimerRef.current);
+      settleTimerRef.current = window.setTimeout(
+        settleSnapshot,
+        SETTLE_DEBOUNCE_MS
+      );
+    };
+
+    const animateEl = (el, dx, dy, duration) => {
+      // getAnimations() also lists MUI's in-flight CSS transitions; cancelling those would snap Slide/Collapse mid-flight.
+      for (const animation of el.getAnimations()) {
+        if (flipAnimationsRef.current.has(animation)) animation.cancel();
+      }
+      const animation = el.animate(
+        [
+          { transform: `translate(${dx}px, ${dy}px)` },
+          { transform: "translate(0, 0)" },
+        ],
+        { duration, easing: "cubic-bezier(0.4, 0, 0.2, 1)" }
+      );
+      flipAnimationsRef.current.add(animation);
+      animation.onfinish = () => {
+        flipAnimationsRef.current.delete(animation);
+        if (flipAnimationsRef.current.size === 0) scheduleSettle();
+      };
+    };
+
+    for (const animation of flipAnimationsRef.current) {
+      animation.cancel();
     }
+    flipAnimationsRef.current.clear();
+
+    const listener = settleListenerRef.current;
+    if (listener === null || listener.container !== container) {
+      if (listener !== null) {
+        listener.container.removeEventListener(
+          "transitionend",
+          listener.handler,
+          true
+        );
+        listener.observer.disconnect();
+      }
+      // Only section/Collapse transitions move snapshot geometry; Grow and ripple transitions are layout-neutral.
+      const handler = (event) => {
+        const target = event.target;
+        if (!(target instanceof Element)) return;
+        if (
+          target.matches(".MuiAccordion-root") ||
+          target.closest(".MuiCollapse-root") !== null
+        ) {
+          scheduleSettle();
+        }
+      };
+      container.addEventListener("transitionend", handler, true);
+      // MUI applies Collapse entering/exiting classes and heights in a commit
+      // after this layout effect; re-arming on every mutation keeps a settle
+      // check from firing before that motion is visible.
+      const observer = new MutationObserver(scheduleSettle);
+      observer.observe(container, {
+        attributes: true,
+        childList: true,
+        subtree: true,
+      });
+      settleListenerRef.current = { container, handler, observer };
+      prevSnapRef.current = null;
+      motionWindowRef.current = true;
+    }
+
     const nextSnap = readSnapshot(container);
     const prevSnap = prevSnapRef.current;
-    prevSnapRef.current = nextSnap;
     prevLibraryRef.current = library;
+
     // Collapse owns expand/collapse motion; refresh the snapshot, don't animate.
     const expandedChanged = prevExpandedRef.current !== expanded;
     prevExpandedRef.current = expanded;
-    if (prevSnap === null || expandedChanged) {
+    if (expandedChanged) motionWindowRef.current = true;
+
+    prevSnapRef.current = { snap: nextSnap, settled: !motionWindowRef.current };
+
+    if (prevSnap === null || !prevSnap.settled || expandedChanged) {
+      scheduleSettle();
       return;
     }
+
     const duration = FLIP_DURATION_MS * theme.transitions.reduceMotion;
-    if (duration === 0) {
-      return;
-    }
-    const { tiles, sections } = computeFlipDeltas(prevSnap, nextSnap);
+    if (duration === 0) return;
+
+    const { tiles, sections } = computeFlipDeltas(prevSnap.snap, nextSnap);
     const sectionEls = container.querySelectorAll(":scope > .MuiAccordion-root");
     for (const { index, dx, dy } of sections) {
       const el = sectionEls[index];
