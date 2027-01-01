@@ -1,6 +1,6 @@
 const jwt = require("jsonwebtoken");
 const config = require("../config/auth.config.js");
-const { ROLES } = require("../database.js");
+const { roleRank } = require("../database.js");
 const { getUser } = require("../controller/auth.controller.js");
 
 const COOKIE_OPTIONS = {
@@ -57,7 +57,7 @@ const verifyToken = (req, res, next) => {
       });
     }
     req.userId = decoded.userId.toString();
-    req.userRoleId = decoded.userRoleId;
+    req.userRole = decoded.userRole;
     next();
   });
 };
@@ -69,17 +69,17 @@ const authorizedToCreateUser = (req, res, next) => {
     });
     return;
   }
-  if (
-    req.body.role === "user" ||
-    ROLES.indexOf(req.body.role) > req.userRoleId
-  ) {
-    next();
-  } else {
+  const targetRank = roleRank(req.body.role);
+  const canCreate =
+    targetRank >= 0 &&
+    (req.body.role === "user" || roleRank(req.userRole) >= targetRank);
+  if (!canCreate) {
     res.status(400).send({
       message: "Incorrect role for creating user",
     });
     return;
   }
+  next();
 };
 
 const creatingAccountVerifyToken = (req, res, next) => {
@@ -92,7 +92,7 @@ const creatingAccountVerifyToken = (req, res, next) => {
   }
 
   if (!token) {
-    req.userRoleId = 3;
+    req.userRole = null;
     req.body.role = "user";
     next();
     return;
@@ -102,13 +102,13 @@ const creatingAccountVerifyToken = (req, res, next) => {
     if (error) {
       clearSessionCookies(res, localUserId);
       removeSessionCookiesFromRequest(req, localUserId);
-      req.userRoleId = 3;
+      req.userRole = null;
       req.body.role = "user";
       next();
       return;
     }
     req.userId = decoded.userId.toString();
-    req.userRoleId = decoded.userRoleId;
+    req.userRole = decoded.userRole;
     next();
   });
 };
