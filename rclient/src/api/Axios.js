@@ -93,6 +93,7 @@ export const handleFetchPost = (body, route) => {
   const url = `${api}/${route}`;
   return fetch(url, {
     method: "POST",
+    credentials: "include",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
   });
