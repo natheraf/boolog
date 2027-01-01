@@ -26,7 +26,7 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
   const deadline = Date.now() + 15000;
   while (Date.now() < deadline) {
     await delay(250);
-    const indexes = await collection.indexes().toArray();
+    const indexes = await collection.indexes();
     ttlIndex = indexes.find((index) => index.key && index.key.createdAt === 1) ?? null;
     if (ttlIndex) break;
   }
