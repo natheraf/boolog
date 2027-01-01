@@ -20,9 +20,36 @@ const monotonicFilter = (cloudId, lastUpdated) => ({
   ],
 });
 
+// Applies one entry's write. The monotonic filter plus upsert is the whole
+// conflict protocol; the one collision is E11000, raised when the upsert's
+// insert hits an _id that already exists — that happens exactly when the
+// cloud record is newer than this write, or when a concurrent writer won the
+// insert race first. Retrying without upsert resolves both races honestly:
+// apply when the stored record is not newer (fresh wins), otherwise count
+// the write as stale. Never a 500, never a clobber.
+const applyWrite = async (collection, cloudId, stored, lastUpdated, userId) => {
+  const filter = monotonicFilter(cloudId, lastUpdated);
+  const update = {
+    $set: stored,
+    $setOnInsert: { _userId: userId },
+  };
+  try {
+    await collection.updateOne(filter, update, { upsert: true });
+    return false;
+  } catch (error) {
+    if (error?.code !== 11000) {
+      throw error;
+    }
+  }
+  const result = await collection.updateOne(filter, update, { upsert: false });
+  return result.matchedCount !== 1;
+};
+
 /**
  * Creates, updates, or tombstones entries. Deletions are soft: the record
  * stays with `deleted: true` so every device learns about the deletion.
+ * Writes are applied one entry at a time: shelf-sized volumes, and a stale
+ * write must answer 200 with a stale count, not poison a bulk batch.
  * @param {Object} req
  * @param {Object} res
  */
@@ -38,7 +65,7 @@ exports.putMultiple = (req, res) => {
   }
 
   const errors = [];
-  const operations = [];
+  const writes = [];
   for (const entry of entries) {
     const entryId = entry?._id;
     if (
@@ -54,53 +81,57 @@ exports.putMultiple = (req, res) => {
       continue;
     }
     const lastUpdated = lastUpdatedOf(entry);
-    const stored = { ...entry, _lastUpdated: lastUpdated };
+    const stored = {
+      ...entry,
+      _lastUpdated: lastUpdated,
+      deleted: entry.deleted === true,
+    };
     delete stored._id;
     delete stored._userId;
-    operations.push({
-      updateOne: {
-        filter: monotonicFilter(getCloudId(req.userId, entryId), lastUpdated),
-        update: {
-          $set: { ...stored, deleted: entry.deleted === true },
-          $setOnInsert: { _userId: req.userId },
-        },
-        upsert: true,
-      },
+    writes.push({
+      cloudId: getCloudId(req.userId, entryId),
+      stored,
+      lastUpdated,
     });
   }
 
-  const respond = () => {
-    const written = operations.length;
+  const respond = (stale) => {
     res.status(200).send({
-      results: { stale: 0, errors },
+      results: { stale, errors },
       lastWritten: req.lastWritten,
-      message: `Successfully updated ${written} entries with ${errors.length} errors`,
+      message: `Successfully updated ${
+        writes.length - stale
+      } entries, rejected ${stale} stale writes, ${errors.length} errors`,
     });
   };
 
-  if (operations.length === 0) {
-    return respond();
+  if (writes.length === 0) {
+    return respond(0);
   }
 
   getDatabase("userLists")
-    .then((db) => db.collection("v1").bulkWrite(operations, { ordered: false }))
-    .then((bulkResult) => {
-      const stale = Math.max(
-        0,
-        operations.length - bulkResult.matchedCount - bulkResult.upsertedCount
-      );
-      res.status(200).send({
-        results: { stale, errors },
-        lastWritten: req.lastWritten,
-        message: `Successfully updated ${
-          operations.length - stale
-        } entries, rejected ${stale} stale writes, ${errors.length} errors`,
-      });
+    .then(async (db) => {
+      const collection = db.collection("v1");
+      let stale = 0;
+      for (const write of writes) {
+        if (
+          await applyWrite(
+            collection,
+            write.cloudId,
+            write.stored,
+            write.lastUpdated,
+            req.userId
+          )
+        ) {
+          stale += 1;
+        }
+      }
+      respond(stale);
     })
     .catch((error) =>
       res
         .status(500)
-        .send({ message: "bulk write failed", error: error?.message })
+        .send({ message: "sync write failed", error: error?.message })
     );
 };
 
