@@ -41,6 +41,10 @@ import {
   defaultShelfSorts,
   sortLibraryBooks,
 } from "../features/library/bookSort";
+import {
+  RegroupFlipContext,
+  useRegroupFlip,
+} from "../features/library/regroupFlip";
 import { goToAppPath } from "../utils/navigationUtils";
 
 export const BookLog = () => {
@@ -266,6 +270,15 @@ export const BookLog = () => {
     return res;
   }, [library, shelfSorts]);
 
+  const libraryStackRef = React.useRef(null);
+  const { movedKeys } = useRegroupFlip({
+    library,
+    sortedLibrary,
+    expanded,
+    shelfSorts,
+    containerRef: libraryStackRef,
+  });
+
   if (isLoading) {
     return (
       <Fade in={true} timeout={1000}>
@@ -355,7 +368,11 @@ export const BookLog = () => {
         setDataObject={() => {}}
         syncMediaObject={() => window.location.reload()}
       />
-      <Stack onDrop={handleDrop} onDragOver={handleDragOver}>
+      <Stack
+        ref={libraryStackRef}
+        onDrop={handleDrop}
+        onDragOver={handleDragOver}
+      >
         {showImportSample ? (
           <Fade timeout={2000} in={true}>
             <Typography
@@ -371,69 +388,73 @@ export const BookLog = () => {
             </Typography>
           </Fade>
         ) : null}
-        {statuses.map((obj, index) => (
-          <Slide
-            key={obj.status}
-            timeout={(100 * index + 300) * theme.transitions.reduceMotion}
-            in={true}
-          >
-            <Accordion
-              expanded={expanded[obj.status]}
-              slots={{ transition: Collapse }}
-              slotProps={{
-                transition: { timeout: 400 * theme.transitions.reduceMotion },
-              }}
-              onChange={(_event, isExpanded) => {
-                setExpanded((prev) => ({
-                  ...prev,
-                  [obj.status]: isExpanded,
-                }));
-              }}
+        <RegroupFlipContext.Provider value={movedKeys}>
+          {statuses.map((obj, index) => (
+            <Slide
+              key={obj.status}
+              timeout={(100 * index + 300) * theme.transitions.reduceMotion}
+              in={true}
             >
-              <AccordionSummary
-                aria-controls={obj.label}
-                expandIcon={<ExpandMoreIcon />}
+              <Accordion
+                expanded={expanded[obj.status]}
+                slots={{ transition: Collapse }}
+                slotProps={{
+                  transition: {
+                    timeout: 400 * theme.transitions.reduceMotion,
+                  },
+                }}
+                onChange={(_event, isExpanded) => {
+                  setExpanded((prev) => ({
+                    ...prev,
+                    [obj.status]: isExpanded,
+                  }));
+                }}
               >
-                <Stack
-                  direction="row"
-                  alignItems={"center"}
-                  sx={{ width: "100%" }}
+                <AccordionSummary
+                  aria-controls={obj.label}
+                  expandIcon={<ExpandMoreIcon />}
                 >
-                  <Stack direction="row" spacing={2} alignItems={"center"}>
-                    {obj.labelIcon}
-                    <Typography variant="h5">{obj.label}</Typography>
-                  </Stack>
-                  {expanded[obj.status] ? (
-                    <Stack
-                      direction="row"
-                      spacing={1}
-                      alignItems="center"
-                      sx={{ ml: "auto" }}
-                      onClick={(event) => event.stopPropagation()}
-                    >
-                      <Typography>Sort by:</Typography>
-                      <LibrarySort
-                        sort={shelfSorts[obj.status]}
-                        setSort={(newSort) =>
-                          handleShelfSortChange(obj.status, newSort)
-                        }
-                      />
+                  <Stack
+                    direction="row"
+                    alignItems={"center"}
+                    sx={{ width: "100%" }}
+                  >
+                    <Stack direction="row" spacing={2} alignItems={"center"}>
+                      {obj.labelIcon}
+                      <Typography variant="h5">{obj.label}</Typography>
                     </Stack>
-                  ) : null}
-                </Stack>
-              </AccordionSummary>
-              <AccordionDetails>
-                <Paper elevation={0} sx={{ p: 2 }}>
-                  <Tiles
-                    objectArray={sortedLibrary[obj.status]}
-                    keysData={keysData}
-                    actionArea={actionArea}
-                  />
-                </Paper>
-              </AccordionDetails>
-            </Accordion>
-          </Slide>
-        ))}
+                    {expanded[obj.status] ? (
+                      <Stack
+                        direction="row"
+                        spacing={1}
+                        alignItems="center"
+                        sx={{ ml: "auto" }}
+                        onClick={(event) => event.stopPropagation()}
+                      >
+                        <Typography>Sort by:</Typography>
+                        <LibrarySort
+                          sort={shelfSorts[obj.status]}
+                          setSort={(newSort) =>
+                            handleShelfSortChange(obj.status, newSort)
+                          }
+                        />
+                      </Stack>
+                    ) : null}
+                  </Stack>
+                </AccordionSummary>
+                <AccordionDetails>
+                  <Paper elevation={0} sx={{ p: 2 }}>
+                    <Tiles
+                      objectArray={sortedLibrary[obj.status]}
+                      keysData={keysData}
+                      actionArea={actionArea}
+                    />
+                  </Paper>
+                </AccordionDetails>
+              </Accordion>
+            </Slide>
+          ))}
+        </RegroupFlipContext.Provider>
       </Stack>
     </>
   );
