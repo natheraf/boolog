@@ -18,7 +18,7 @@ module.exports = function (app) {
   app.post(
     "/api/auth/signup/checkcode",
     [controller.checkSignUpCode, controller.signUp],
-    controller.signIn
+    controller.signInPasswordless
   );
 
   app.post(

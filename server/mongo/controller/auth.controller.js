@@ -95,9 +95,6 @@ exports.signUp = (req, res, next) => {
     { objectKey: "google", objectKeys: ["id", "scope", "refreshToken"] },
   ]);
   userRequiredBody.forEach((key) => (user[key] = req.body[key]));
-  if (req.body.password !== null) {
-    user.password = bcrypt.hashSync(req.body.password, 10);
-  }
   getDatabase("authentication")
     .then((db) => {
       db.collection("loginInfo")
@@ -127,6 +124,7 @@ exports.sendSignUpCode = (req, res) => {
   }
 
   req.body.purpose = "signup";
+  req.body.password = bcrypt.hashSync(req.body.password, 10);
   getDatabase("authentication").then((db) =>
     sendEmailAuthentication(db, req)
       .then((message) => res.send({ message }))
@@ -142,28 +140,32 @@ exports.checkSignUpCode = (req, res, next) => {
   if (missing) {
     return res?.status(400).send(missing);
   }
+  if (
+    typeof req.body.verificationId !== "string" ||
+    typeof req.body.verificationCode !== "string"
+  ) {
+    return res.status(400).send({
+      message: "verificationId and verificationCode must be strings",
+    });
+  }
 
   getDatabase("authentication").then((db) => {
     db.collection("loginEmailCodes")
-      .findOne({
+      .findOneAndDelete({
         codeId: req.body.verificationId,
         purpose: "signup",
       })
       .then((data) => {
-        const codeIsValid = () =>
-          bcrypt.compareSync(req.body.verificationCode, data.code);
-        if (!data || !codeIsValid()) {
+        if (
+          !data ||
+          !bcrypt.compareSync(req.body.verificationCode, data.code)
+        ) {
           return res
             .status(401)
             .send({ message: "Wrong verification code or possibly expired" });
         }
         req.body = data.body;
-        db.collection("loginEmailCodes")
-          .deleteOne({
-            _id: data._id,
-          })
-          .then(() => next())
-          .catch((error) => console.log(error));
+        next();
       });
   });
 };
@@ -342,17 +344,26 @@ exports.checkPasswordlessCode = (req, res, next) => {
   if (missing) {
     return res?.status(400).send(missing);
   }
+  if (
+    typeof req.body.verificationId !== "string" ||
+    typeof req.body.verificationCode !== "string"
+  ) {
+    return res.status(400).send({
+      message: "verificationId and verificationCode must be strings",
+    });
+  }
 
   getDatabase("authentication").then((db) => {
     db.collection("loginEmailCodes")
-      .findOne({
+      .findOneAndDelete({
         codeId: req.body.verificationId,
         purpose: "login",
       })
       .then((data) => {
-        const codeIsValid = () =>
-          bcrypt.compareSync(req.body.verificationCode, data.code);
-        if (!data || !codeIsValid()) {
+        if (
+          !data ||
+          !bcrypt.compareSync(req.body.verificationCode, data.code)
+        ) {
           return res
             .status(401)
             .send({ message: "Wrong verification code or possibly expired" });
@@ -366,12 +377,7 @@ exports.checkPasswordlessCode = (req, res, next) => {
             } else {
               req.passwordlessFoundUser = true;
             }
-            db.collection("loginEmailCodes")
-              .deleteOne({
-                _id: data._id,
-              })
-              .then(() => next())
-              .catch((error) => console.log(error));
+            next();
           });
       });
   });
