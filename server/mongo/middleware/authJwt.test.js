@@ -124,6 +124,19 @@ test("invalid token falls back to the anonymous path", () => {
   assert.equal(req.body.role, "user");
 });
 
+test("token without a userRole claim carries no privilege", () => {
+  const noRoleToken = jwt.sign({ userId: USER_ID }, config.secret, {
+    algorithm: "HS256",
+    expiresIn: "7d",
+  });
+  const userCase = runSignupAuthorization(noRoleToken, "user");
+  assert.equal(userCase.nextCalled, true);
+  for (const targetRole of ["admin", "super_admin"]) {
+    const { res, nextCalled } = runSignupAuthorization(noRoleToken, targetRole);
+    assertDenied(res, nextCalled, "Incorrect role for creating user");
+  }
+});
+
 test("verifyToken exposes the signed userRole claim", () => {
   const req = {
     query: { localUserId: LOCAL_USER_ID },
