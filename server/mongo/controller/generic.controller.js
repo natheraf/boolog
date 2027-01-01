@@ -7,6 +7,19 @@ const {
   localizeCloudId,
 } = require("../middleware/utils");
 
+const lastUpdatedOf = (entry) =>
+  typeof entry._lastUpdated === "number" ? entry._lastUpdated : 0;
+
+// A tombstone only lands when it is at least as fresh as what the cloud
+// holds, so a stale delete can never erase a newer live record.
+const monotonicFilter = (cloudId, lastUpdated) => ({
+  _id: cloudId,
+  $or: [
+    { _lastUpdated: { $exists: false } },
+    { _lastUpdated: { $lte: lastUpdated } },
+  ],
+});
+
 const updateMultiple = (req, res) => {
   const userRequiredBody = ["data"];
   const missing = bodyMissingRequiredFields(req, userRequiredBody);
@@ -19,17 +32,15 @@ const updateMultiple = (req, res) => {
     const log = [];
     for (const entry of entries) {
       const id = getCloudId(req.userId, entry.key);
+      const lastUpdated = lastUpdatedOf(entry);
       if (entry.deleted) {
-        try {
-          await db.collection(req.collection).deleteOne({ _id: id });
-        } catch (error) {
-          log.push({
-            key,
-            type: "error",
-            message: "unable to delete cloud entry, cloudId is missing",
-            errorObject: error,
+        // Soft delete: the record stays with `deleted: true` so every
+        // device learns about the deletion instead of guessing from absence.
+        await db
+          .collection(req.collection)
+          .updateOne(monotonicFilter(id, lastUpdated), {
+            $set: { deleted: true, _lastUpdated: lastUpdated },
           });
-        }
         continue;
       }
       delete entry.key;
@@ -37,7 +48,7 @@ const updateMultiple = (req, res) => {
       await db.collection(req.collection).updateOne(
         { _id: id },
         {
-          $set: entry,
+          $set: { ...entry, deleted: false },
           $setOnInsert: {
             _userId: req.userId,
           },
@@ -64,24 +75,34 @@ const dotNotationMultiple = (req, res) => {
       delete entry.entryId;
       const key = entry.key;
       delete entry.key;
+      const lastUpdated = lastUpdatedOf(entry);
       if (entry.deleted) {
-        await db.collection(req.collection).updateOne(
-          { _id: id },
-          {
-            $unset: {
-              [key]: null,
+        // Path-level tombstone: the value becomes `{deleted: true}` so other
+        // devices drop the path instead of resurrecting it from a stale doc.
+        await db
+          .collection(req.collection)
+          .updateOne(monotonicFilter(id, lastUpdated), {
+            $set: {
+              [key]: { deleted: true, _lastUpdated: lastUpdated },
+              _lastUpdated: lastUpdated,
             },
-          }
-        );
+          });
         continue;
       }
       const last = key.substring(key.lastIndexOf(".") + 1);
+      const set = {
+        [key]: entry.hasOwnProperty(last) ? entry[last] : entry,
+        deleted: false,
+      };
+      // Keep the doc timestamp authoritative even if the client omits its
+      // synthetic marker row: tombstone monotonicity reads this field.
+      if (typeof entry._lastUpdated === "number") {
+        set._lastUpdated = entry._lastUpdated;
+      }
       await db.collection(req.collection).updateOne(
         { _id: id },
         {
-          $set: {
-            [key]: entry.hasOwnProperty(last) ? entry[last] : entry,
-          },
+          $set: set,
           $setOnInsert: {
             _userId: req.userId,
           },
@@ -151,21 +172,35 @@ const getOne = (req, res) => {
 };
 
 const getAll = (req, res) => {
-  getDatabase(req.database).then(async (db) => {
-    const data = await db
-      .collection(req.collection)
-      .find({ _userId: req.userId })
-      .toArray();
-    data.forEach((entry) => {
-      delete entry._userId;
-      entry._id = localizeCloudId(entry._id);
-    });
-    res.status(200).send({
-      lastWritten: req.lastWritten ?? -1,
-      epubData: data,
-      message: `${data.length} found`,
-    });
-  });
+  getDatabase(req.database)
+    .then(async (db) => {
+      let data;
+      try {
+        data = await db
+          .collection(req.collection)
+          .find({ _userId: req.userId })
+          .toArray();
+      } catch (error) {
+        return res
+          .status(500)
+          .send({ message: "snapshot failed", error: error?.message });
+      }
+      data.forEach((entry) => {
+        delete entry._userId;
+        entry._id = localizeCloudId(entry._id);
+      });
+      res.status(200).send({
+        lastWritten: req.lastWritten ?? -1,
+        epubData: data,
+        snapshot: { complete: true, count: data.length },
+        message: `${data.length} found`,
+      });
+    })
+    .catch((error) =>
+      res
+        .status(500)
+        .send({ message: "snapshot failed", error: error?.message })
+    );
 };
 
 const generic = {

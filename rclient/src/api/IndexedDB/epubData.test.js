@@ -1,4 +1,6 @@
 import {
+  deleteAllEpubDataOfKey,
+  deleteEpubData,
   getEpubData,
   putEpubData,
   syncEpubDataWithCloud,
@@ -31,7 +33,11 @@ jest.mock("./common", () => {
     [...store.entries()]
       .filter(([, value]) => predicate(value))
       .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
-  const cursorFor = (entries) => {
+  // Real IDB index cursors expose the index value as `cursor.key` (the
+  // record key lives on `primaryKey`); keyPath cursors expose the record
+  // key. The mock must match, or delete conditions comparing cursor.key
+  // against entryId never fire.
+  const cursorFor = (entries, keyOf) => {
     const request = {};
     let index = 0;
     const advance = () => {
@@ -46,7 +52,8 @@ jest.mock("./common", () => {
       const [key, value] = entries[index];
       index += 1;
       const cursor = {
-        key,
+        key: keyOf(value, key),
+        primaryKey: key,
         value,
         delete: () => {
           store.delete(key);
@@ -89,11 +96,15 @@ jest.mock("./common", () => {
               return asyncRequest(undefined);
             },
             openCursor: (key) =>
-              cursorFor(store.has(key) ? [[key, store.get(key)]] : []),
+              cursorFor(
+                store.has(key) ? [[key, store.get(key)]] : [],
+                (_entry, storeKey) => storeKey
+              ),
             index: (name) => ({
               getAll: (value) =>
                 asyncRequest(indexed(name, value).map(([, entry]) => entry)),
-              openCursor: (value) => cursorFor(indexed(name, value)),
+              openCursor: (value) =>
+                cursorFor(indexed(name, value), (entry) => entry[name]),
             }),
           }),
         }),
@@ -105,7 +116,13 @@ const cloudPayload = (lastWritten, epubData) => {
   handleSimpleRequest.mockImplementation(
     async (_method, _body, route) =>
       route === "generic/get/all"
-        ? { data: { lastWritten, epubData } }
+        ? {
+            data: {
+              lastWritten,
+              epubData,
+              snapshot: { complete: true, count: epubData.length },
+            },
+          }
         : {}
   );
 };
@@ -187,7 +204,7 @@ test("syncMultipleToCloud filters delete markers for display options", async () 
   expect(handleSimpleRequest).not.toHaveBeenCalled();
 });
 
-test("sync keeps local display options when the cloud has no record and is newer", async () => {
+test("sync pushes entries the cloud has never seen instead of deleting them by absence", async () => {
   common.__store.set("epubGlobalDisplayOptions", {
     key: "epubGlobalDisplayOptions",
     displayOptions: { view: "scroll", showHighlights: false },
@@ -204,8 +221,100 @@ test("sync keeps local display options when the cloud has no record and is newer
   expect(record).toBeDefined();
   expect(record.displayOptions.view).toBe("scroll");
   expect(record.displayOptions.showHighlights).toBe(false);
-  expect(common.__store.has("bookOld._lastUpdated")).toBe(false);
+  // Absence from a verified-empty cloud is never a deletion.
+  expect(common.__store.has("bookOld._lastUpdated")).toBe(true);
+  expect(postCalls()).toHaveLength(1);
+  expect(postCalls()[0][1].data.map((entry) => entry.key)).toContain("bookOld");
+});
+
+test("sync applies a cloud tombstone locally and does not push it back", async () => {
+  common.__store.set("book1.memos.m1", {
+    key: "book1.memos.m1",
+    entryId: "book1",
+    memos: { m1: { text: "keep" } },
+    _lastUpdated: 100,
+  });
+  common.__store.set("book1._lastUpdated", {
+    entryId: "book1",
+    key: "book1._lastUpdated",
+    _lastUpdated: 100,
+  });
+  cloudPayload(300, [
+    { _id: "book1", deleted: true, _lastUpdated: 200 },
+  ]);
+  await syncEpubDataWithCloud();
+  expect(common.__store.has("book1.memos.m1")).toBe(false);
+  expect(common.__store.has("book1._lastUpdated")).toBe(false);
   expect(postCalls()).toHaveLength(0);
+});
+
+test("sync pushes a local entry newer than its tombstone (resurrection)", async () => {
+  common.__store.set("book1.progress", {
+    key: "book1.progress",
+    entryId: "book1",
+    progress: { spine: 3 },
+    _lastUpdated: 400,
+  });
+  cloudPayload(500, [
+    { _id: "book1", deleted: true, _lastUpdated: 200 },
+  ]);
+  await syncEpubDataWithCloud();
+  expect(common.__store.has("book1.progress")).toBe(true);
+  expect(postCalls()).toHaveLength(1);
+  expect(postCalls()[0][1].data.map((entry) => entry.key)).toContain("book1");
+});
+
+test("sync refuses to touch local data when the snapshot is not verified", async () => {
+  common.__store.set("book1.progress", {
+    key: "book1.progress",
+    entryId: "book1",
+    progress: { spine: 3 },
+    _lastUpdated: 100,
+  });
+  handleSimpleRequest.mockImplementation(async (_method, _body, route) =>
+    route === "generic/get/all"
+      ? // count marker disagrees with the listed docs: partial snapshot
+        { data: { epubData: [], snapshot: { complete: true, count: 4 } } }
+      : {}
+  );
+  await expect(syncEpubDataWithCloud()).rejects.toThrow(/verification/i);
+  expect(common.__store.has("book1.progress")).toBe(true);
+  expect(postCalls()).toHaveLength(0);
+});
+
+test("epub deletion payloads carry a fresh _lastUpdated for the monotonic filter", async () => {
+  common.__store.set("book2.memos.m1", {
+    key: "book2.memos.m1",
+    entryId: "book2",
+    memos: { m1: { text: "bye" } },
+    _lastUpdated: 100,
+  });
+  await deleteAllEpubDataOfKey({ key: "book2", entryId: "book2" });
+  expect(postCalls()).toHaveLength(1);
+  const [, payload, route] = postCalls()[0];
+  expect(route).toBe("generic/update/multiple");
+  expect(payload.data[0]).toMatchObject({ deleted: true, key: "book2" });
+  expect(typeof payload.data[0]._lastUpdated).toBe("number");
+
+  handleSimpleRequest.mockClear();
+  common.__store.set("book3.memos.m1", {
+    key: "book3.memos.m1",
+    entryId: "book3",
+    memos: { m1: { text: "bye" } },
+    _lastUpdated: 100,
+  });
+  await deleteEpubData({
+    key: "book3.memos.m1",
+    entryId: "book3",
+    memos: { m1: { text: "bye" } },
+  });
+  expect(postCalls()).toHaveLength(1);
+  const [, dotPayload, dotRoute] = postCalls()[0];
+  expect(dotRoute).toBe("generic/dotNotation/multiple");
+  const deletedEntry = dotPayload.data.find((entry) => entry.deleted === true);
+  expect(deletedEntry).toBeDefined();
+  expect(typeof deletedEntry._lastUpdated).toBe("number");
+  expect(common.__store.has("book3.memos.m1")).toBe(false);
 });
 
 test("sync still uploads local book records newer than the cloud last write", async () => {
