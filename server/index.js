@@ -16,7 +16,10 @@ app.use(cookieParser(process.env.COOKIE_PARSER_SECRET));
 app.use(cors(corsOptions));
 
 // disable preprocessing requests unless
-const unlessPaths = ["/api/drive/put/one/stream"];
+const unlessPaths = [
+  "/api/drive/put/one/stream",
+  "/api/resources/llm-chat",
+];
 const unless = (paths, middleware) => (req, res, next) => {
   if (paths.includes(req.path)) {
     return next();

@@ -5,7 +5,6 @@ const {
 const { getDatabase } = require("../database");
 const { sampleEpubPath } = require("../config/resources.config");
 const { lookupMWDictionary } = require("../../externalAPI/dictionaryAPI");
-const { default: OpenAI } = require("openai");
 
 const getGoogleFonts = () =>
   new Promise((resolve, reject) => {
@@ -61,52 +60,4 @@ exports.get = (req, res) => {
   } else {
     res.status(500).send({ message: "no key found" });
   }
-};
-
-exports.llmChat = async (req, res) => {
-  const { messages } = req.body;
-  res.setHeader("Content-Type", "text/event-stream");
-  res.setHeader("Cache-Control", "no-cache");
-  res.setHeader("Connection", "keep-alive");
-
-  const client = new OpenAI({
-    baseURL: process.env.LLM_HOST,
-    apiKey: process.env.LLM_API_KEY,
-  });
-
-  const qwenParams = {
-    reasoning_effort: "none",
-    chat_template_kwargs: { enable_thinking: false },
-    temperature: 0.7,
-    top_p: 0.8,
-    presence_penalty: 1.5,
-  };
-
-  const promptStart = Date.now();
-  const stream = await client.chat.completions.create({
-    model: "qwen3.8_27B",
-    messages,
-    stream: true,
-    stream_options: { include_usage: true },
-    ...qwenParams,
-  });
-  const promptMs = Date.now() - promptStart;
-
-  const genStart = Date.now();
-  for await (const chunk of stream) {
-    const token = chunk.choices[0]?.delta?.content;
-    if (token) {
-      res.write(`data: ${JSON.stringify({ token })}\n\n`);
-    }
-    if (chunk.usage) {
-      res.write(
-        `data: ${JSON.stringify({
-          usage: { ...chunk.usage, genMs: Date.now() - genStart, promptMs },
-        })}\n\n`
-      );
-    }
-  }
-
-  res.write("data: [DONE]\n\n");
-  res.end();
 };
