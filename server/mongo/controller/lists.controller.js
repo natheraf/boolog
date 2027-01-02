@@ -10,8 +10,6 @@ const {
 const lastUpdatedOf = (entry) =>
   typeof entry._lastUpdated === "number" ? entry._lastUpdated : 0;
 
-// A write only lands when it is at least as fresh as what the cloud holds,
-// so a stale client can never clobber a newer record (tombstones included).
 const monotonicFilter = (cloudId, lastUpdated) => ({
   _id: cloudId,
   $or: [
@@ -20,13 +18,6 @@ const monotonicFilter = (cloudId, lastUpdated) => ({
   ],
 });
 
-// Applies one entry's write. The monotonic filter plus upsert is the whole
-// conflict protocol; the one collision is E11000, raised when the upsert's
-// insert hits an _id that already exists — that happens exactly when the
-// cloud record is newer than this write, or when a concurrent writer won the
-// insert race first. Retrying without upsert resolves both races honestly:
-// apply when the stored record is not newer (fresh wins), otherwise count
-// the write as stale. Never a 500, never a clobber.
 const applyWrite = async (collection, cloudId, stored, lastUpdated, userId) => {
   const filter = monotonicFilter(cloudId, lastUpdated);
   const update = {

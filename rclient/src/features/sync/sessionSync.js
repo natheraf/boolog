@@ -1,13 +1,3 @@
-// One login session's sync run (ticket #118).
-//
-// - Tracks run under `Promise.allSettled`, so one failing track never leaves
-//   the others hanging and every outcome is inspected.
-// - `markSynced` (lastSynced) only advances when every track fulfilled.
-// - Every failure is surfaced through `addAlert`; nothing is console-only.
-//
-// All I/O arrives as deps so the orchestration is testable without IndexedDB,
-// axios, or a server.
-
 import { reconcileBooks, verifyBooksSnapshot } from "./reconcile";
 
 const isGoogleSignInError = (error) =>
@@ -46,8 +36,6 @@ const booksTrack = async (deps) => {
   let results = pushResponse.data?.results ?? { stale: 0, errors: [] };
 
   if (results.stale > 0) {
-    // The cloud moved under this device: re-fetch once and re-reconcile
-    // against the newer snapshot before giving up.
     deps.addAlert("Sync conflict detected, re-syncing", "info");
     const refreshedSnapshot = await loadVerifiedSnapshot();
     const refreshedLocalBooks = await deps.getAllBooks();
@@ -60,8 +48,6 @@ const booksTrack = async (deps) => {
       pushResponse = await deps.pushBooks(plan.pushToCloud);
       results = pushResponse.data?.results ?? { stale: 0, errors: [] };
     } else {
-      // The refreshed snapshot won the conflict: pulling the newer records
-      // resolved it, so nothing is stale anymore.
       results = { stale: 0, errors: results.errors };
     }
   }
@@ -148,8 +134,6 @@ export const runSessionSync = async (deps) => {
     report(index === 0 ? "books" : "epub", outcome)
   );
 
-  // The drive track garbage-collects files against the book list, so it only
-  // starts once the books track has settled.
   const driveOutcome = await settle(driveTrack(deps));
   const driveOk = report("drive", driveOutcome);
 

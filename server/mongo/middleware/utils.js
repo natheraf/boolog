@@ -77,8 +77,6 @@ const generateRandomCode = (numOfBytes) =>
 
 const getCloudId = (userId, id) => `${userId}_${id}`;
 
-// Cloud ids are `${userId}_${id}` and local ids may themselves contain "_",
-// so the boundary is the first separator, never a fixed prefix length.
 const localizeCloudId = (id) => id.slice(id.indexOf("_") + 1);
 
 module.exports = {

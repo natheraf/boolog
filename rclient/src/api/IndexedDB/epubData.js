@@ -124,8 +124,6 @@ const deleteEpubDataHelper = (db, data, localOnly) =>
           return resolve();
         }
         data.deleted = true;
-        // Deletions are writes: they carry a fresh timestamp so the server's
-        // monotonic filter accepts the tombstone instead of rejecting it.
         data._lastUpdated = now;
         syncDotNotationToCloud([data, lastUpdatedData]).then(resolve);
       };
@@ -510,8 +508,6 @@ export const syncEpubDataWithCloud = async () => {
   const epubDataNeedCloudUpdate = [];
   for (const key of pushKeys) {
     const payload = await getWholeEpubData(key);
-    // Carry the entry's freshest timestamp so the cloud doc moves with the
-    // data; otherwise every sync re-pushes the same entry forever.
     payload._lastUpdated = localEntries.get(key).lastUpdated;
     epubDataNeedCloudUpdate.push(payload);
   }

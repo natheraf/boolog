@@ -10,8 +10,6 @@ const {
 const lastUpdatedOf = (entry) =>
   typeof entry._lastUpdated === "number" ? entry._lastUpdated : 0;
 
-// A tombstone only lands when it is at least as fresh as what the cloud
-// holds, so a stale delete can never erase a newer live record.
 const monotonicFilter = (cloudId, lastUpdated) => ({
   _id: cloudId,
   $or: [
@@ -34,8 +32,6 @@ const updateMultiple = (req, res) => {
       const id = getCloudId(req.userId, entry.key);
       const lastUpdated = lastUpdatedOf(entry);
       if (entry.deleted) {
-        // Soft delete: the record stays with `deleted: true` so every
-        // device learns about the deletion instead of guessing from absence.
         await db
           .collection(req.collection)
           .updateOne(monotonicFilter(id, lastUpdated), {
@@ -77,8 +73,6 @@ const dotNotationMultiple = (req, res) => {
       delete entry.key;
       const lastUpdated = lastUpdatedOf(entry);
       if (entry.deleted) {
-        // Path-level tombstone: the value becomes `{deleted: true}` so other
-        // devices drop the path instead of resurrecting it from a stale doc.
         await db
           .collection(req.collection)
           .updateOne(monotonicFilter(id, lastUpdated), {
@@ -94,8 +88,6 @@ const dotNotationMultiple = (req, res) => {
         [key]: entry.hasOwnProperty(last) ? entry[last] : entry,
         deleted: false,
       };
-      // Keep the doc timestamp authoritative even if the client omits its
-      // synthetic marker row: tombstone monotonicity reads this field.
       if (typeof entry._lastUpdated === "number") {
         set._lastUpdated = entry._lastUpdated;
       }

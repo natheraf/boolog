@@ -405,8 +405,6 @@ const deleteBookHelper = (db, obj, uid, localOnly) =>
             request.onsuccess = () => {
               if (localOnly !== true) {
                 data.deleted = true;
-                // Deletions are writes: they carry a fresh timestamp so the
-                // server's monotonic filter accepts the tombstone.
                 data._lastUpdated = Date.now();
                 syncMultipleToCloud([data]).catch((error) =>
                   console.error("book deletion failed to sync", error)

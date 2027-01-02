@@ -34,10 +34,6 @@ export const Sync = ({ children }) => {
     { label: "Syncing Epub Data...", finished: false },
     { label: "Syncing Books Data...", finished: false },
   ]);
-  // Per-mount guard for the current login session. Replaces the module-level
-  // `ranOnce`: the effect re-runs whenever the login state flips (SPA login
-  // after mount), but one session only syncs once even if the effect fires
-  // again for the same state (StrictMode double-invocation).
   const syncedSessionRef = React.useRef(false);
 
   React.useEffect(() => {

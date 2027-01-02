@@ -1,14 +1,3 @@
-// Pure reconciliation decisions for cloud sync (ticket #118).
-//
-// Rules encoded here:
-// - absence from a cloud snapshot never deletes local data; deletions only
-//   happen when the snapshot carries an explicit tombstone (`deleted: true`)
-//   for that entry, or a newer live record replaces it.
-// - a snapshot is trusted only when the server verified it complete and the
-//   client can recount it (count marker vs. listed entries).
-// - `_lastUpdated` decides every conflict; missing timestamps read as 0 so
-//   any stamped write wins over an unstamped one.
-
 export const lastUpdatedOf = (entry) =>
   entry !== null && typeof entry?._lastUpdated === "number"
     ? entry._lastUpdated
@@ -50,7 +39,6 @@ export const reconcileBooks = ({ localBooks, remoteBooks }) => {
     const remote = remaining.get(book._id);
     remaining.delete(book._id);
     if (remote === undefined) {
-      // Never seen in the cloud: upload it. Absence is not a deletion.
       pushToCloud.push(book);
       continue;
     }
@@ -70,7 +58,6 @@ export const reconcileBooks = ({ localBooks, remoteBooks }) => {
   }
   for (const remote of remaining.values()) {
     if (remote.deleted === true) {
-      // Tombstone for something this device never had: nothing to remove.
       continue;
     }
     applyLocally.push({ type: "upsert", book: remote });
@@ -90,9 +77,6 @@ export const groupEpubRowsByEntry = (rows) => {
   return entries;
 };
 
-// Remote docs carry path-level tombstones as `{deleted: true}` values under
-// memos/notes-like containers. Strip them so applying a remote entry drops
-// those paths locally instead of resurrecting them.
 export const stripDeletedEpubData = (doc) => {
   const res = {};
   for (const [field, value] of Object.entries(doc)) {
