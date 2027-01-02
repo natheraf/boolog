@@ -77,7 +77,7 @@ const generateRandomCode = (numOfBytes) =>
 
 const getCloudId = (userId, id) => `${userId}_${id}`;
 
-const localizeCloudId = (id) => id.substring(25);
+const localizeCloudId = (id) => id.slice(id.indexOf("_") + 1);
 
 module.exports = {
   arrayToComplexListString,

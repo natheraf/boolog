@@ -405,7 +405,10 @@ const deleteBookHelper = (db, obj, uid, localOnly) =>
             request.onsuccess = () => {
               if (localOnly !== true) {
                 data.deleted = true;
-                syncMultipleToCloud([data]);
+                data._lastUpdated = Date.now();
+                syncMultipleToCloud([data]).catch((error) =>
+                  console.error("book deletion failed to sync", error)
+                );
               }
               resolve();
             };

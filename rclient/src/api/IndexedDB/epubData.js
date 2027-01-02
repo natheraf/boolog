@@ -1,13 +1,15 @@
-import { formatMemoKey } from "../../features/epub/formattingUtils";
 import { handleSimpleRequest } from "../Axios";
 import { defaultFormatting } from "../Local";
 import {
-  arrayToMap,
   dotNotationArrayToStandard,
   getLevelDotNotation,
 } from "../utils";
 import { getUserDB, openDatabase } from "./common";
 import { appDataDBVersion, epubDataObjectStore } from "./config";
+import {
+  groupEpubRowsByEntry,
+  reconcileEpubEntries,
+} from "../../features/sync/reconcile";
 
 export const epubDotNotationDepth = {
   root: 1,
@@ -109,10 +111,11 @@ const deleteEpubDataHelper = (db, data, localOnly) =>
     const onError = (error) => reject(new Error(error));
     request.onerror = onError;
     request.onsuccess = (event) => {
+      const now = Date.now();
       const lastUpdatedData = {
         entryId: data.entryId,
         key: `${data.entryId}._lastUpdated`,
-        _lastUpdated: Date.now(),
+        _lastUpdated: now,
       };
       const request = objectStore.put(lastUpdatedData);
       request.onerror = onError;
@@ -121,6 +124,7 @@ const deleteEpubDataHelper = (db, data, localOnly) =>
           return resolve();
         }
         data.deleted = true;
+        data._lastUpdated = now;
         syncDotNotationToCloud([data, lastUpdatedData]).then(resolve);
       };
     };
@@ -138,13 +142,20 @@ const deleteAllEpubDataOfKeyHelper = (db, data, localOnly) =>
     let request;
     if (globalEpubDataKeys.has(data.key)) {
       if (localOnly !== true) {
-        syncMultipleToCloud([{ deleted: true, key: data.key }]);
+        syncMultipleToCloud([
+          { deleted: true, key: data.key, _lastUpdated: Date.now() },
+        ]);
       }
       request = objectStore.openCursor(data.key);
     } else {
       if (localOnly !== true) {
         syncMultipleToCloud([
-          { deleted: true, key: data.entryId, entryId: data.entryId },
+          {
+            deleted: true,
+            key: data.entryId,
+            entryId: data.entryId,
+            _lastUpdated: Date.now(),
+          },
         ]);
       }
       const index = objectStore.index("entryId");
@@ -457,53 +468,50 @@ export const getWholeEpubData = async (key) => {
 };
 
 export const syncEpubDataWithCloud = async () => {
-  const epubData = await handleSimpleRequest("GET", {}, "generic/get/all", {
+  const response = await handleSimpleRequest("GET", {}, "generic/get/all", {
     database: "userAppData",
     collection: "epubData",
   });
-  const lastCloudWritten = epubData.data.lastWritten;
-  const remoteEpubData = arrayToMap(
-    epubData.data.epubData.map(localizeCloudEpubData),
-    "key"
-  );
-  const lastUpdatedTimestamps = await getAllEpubDataWithLastUpdated();
-  const entriesNeedCloudUpdate = [];
-  for (const localEntry of lastUpdatedTimestamps) {
-    const key = localEntry.entryId ?? localEntry.key;
-    if (localOnlyEpubDataKeys.has(key)) {
-      continue;
-    }
-    const localLastUpdate = localEntry._lastUpdated;
-    if (
-      remoteEpubData.has(key) === false &&
-      lastCloudWritten >= localLastUpdate
-    ) {
-      await deleteAllEpubDataOfKey(localEntry, true);
-    } else if (
-      remoteEpubData.has(key) === false ||
-      remoteEpubData.get(key)._lastUpdated < localLastUpdate
-    ) {
-      entriesNeedCloudUpdate.push(localEntry);
-    } else if (remoteEpubData.get(key)._lastUpdated > localLastUpdate) {
-      await putCloudEpubData(remoteEpubData.get(key), true);
-    }
-    remoteEpubData.delete(key);
+  const payload = response.data ?? {};
+  const remoteDocs = payload.epubData ?? [];
+  if (
+    payload.snapshot?.complete !== true ||
+    payload.snapshot.count !== remoteDocs.length
+  ) {
+    throw new Error(
+      "epub snapshot failed verification; local epub data left untouched"
+    );
   }
-  for (const remoteEntry of remoteEpubData.values()) {
-    console.log("adding remote epub data to local db", remoteEntry);
-    await putCloudEpubData(remoteEntry, true);
+  const remoteEntries = new Map(
+    remoteDocs.map((doc) => {
+      const localized = localizeCloudEpubData(doc);
+      return [localized.key, localized];
+    })
+  );
+  const rows = await getAllEpubDataWithLastUpdated();
+  const localEntries = groupEpubRowsByEntry(rows);
+  const { applyLocally, pushKeys } = reconcileEpubEntries({
+    localEntries,
+    remoteEntries,
+    skipKeys: localOnlyEpubDataKeys,
+  });
+  for (const action of applyLocally) {
+    if (action.type === "tombstone") {
+      await deleteAllEpubDataOfKey(
+        { key: action.key, entryId: action.key },
+        true
+      );
+    } else {
+      await putCloudEpubData(action.entry, true);
+    }
   }
   const epubDataNeedCloudUpdate = [];
-  for (const localEntry of entriesNeedCloudUpdate) {
-    const key = localEntry.entryId ?? localEntry.key;
-    console.log(`added ${key} cloud update list`);
-    epubDataNeedCloudUpdate.push(await getWholeEpubData(key));
+  for (const key of pushKeys) {
+    const payload = await getWholeEpubData(key);
+    payload._lastUpdated = localEntries.get(key).lastUpdated;
+    epubDataNeedCloudUpdate.push(payload);
   }
   if (epubDataNeedCloudUpdate.length > 0) {
-    console.log(
-      `updating ${epubDataNeedCloudUpdate.length} epub data to the cloud`
-    );
     await syncMultipleToCloud(epubDataNeedCloudUpdate);
   }
-  console.log("finished epub data sync");
 };

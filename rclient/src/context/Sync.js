@@ -1,5 +1,6 @@
 import * as React from "react";
 import { UserInfoContext } from "./UserInfo";
+import { AlertsContext } from "./Alerts";
 import { handleSimpleRequest } from "../api/Axios";
 import {
   deleteBook,
@@ -7,7 +8,6 @@ import {
   setBook,
   syncMultipleToCloud as syncMultipleBooksToCloud,
 } from "../api/IndexedDB/Books";
-import { getCurrentUser } from "../api/IndexedDB/State";
 import { updateLastSynced } from "../api/IndexedDB/Users";
 import { syncEpubDataWithCloud } from "../api/IndexedDB/epubData";
 import { getAllFiles, trimFiles } from "../api/IndexedDB/Files";
@@ -17,14 +17,15 @@ import {
   sendOne as sendOneToDrive,
   trimDriveFiles,
 } from "../api/drive";
+import { runSessionSync } from "../features/sync/sessionSync";
 import { Loading } from "../features/loading/Loading";
 import { Box } from "@mui/material";
 
-// strict mode workaround
-let ranOnce = false;
+const TRACK_ORDER = ["drive", "epub", "books"];
 
 export const Sync = ({ children }) => {
   const userInfoContext = React.useContext(UserInfoContext);
+  const { addAlert } = React.useContext(AlertsContext);
   const [isLoading, setIsLoading] = React.useState(
     userInfoContext.isLoggedIn()
   );
@@ -33,135 +34,47 @@ export const Sync = ({ children }) => {
     { label: "Syncing Epub Data...", finished: false },
     { label: "Syncing Books Data...", finished: false },
   ]);
+  const syncedSessionRef = React.useRef(false);
 
   React.useEffect(() => {
-    if (ranOnce) {
+    if (userInfoContext.isLoggedIn() === false) {
+      syncedSessionRef.current = false;
+      trimFiles().catch((error) => console.error(error));
       return;
     }
-    ranOnce = true;
-    if (userInfoContext.isLoggedIn()) {
-      const resolves = [...Array(3)];
-      const promises = [...Array(3)].map(
-        (_e, index) =>
-          new Promise((resolve, _reject) => (resolves[index] = resolve))
-      );
-
-      syncEpubDataWithCloud()
-        .catch((error) => console.error(error))
-        .finally(() => {
-          setLoadingProgress((prev) =>
-            prev.map((e, index) => (index === 1 ? { ...e, finished: true } : e))
-          );
-          resolves[1]();
-        });
-
-      handleSimpleRequest("GET", {}, "lists/get/all")
-        .then(async (shelvesData) => {
-          const remoteShelves = shelvesData.data.response.shelves;
-          const lastSync = (await getCurrentUser()).lastSynced;
-          const lastCloudWritten = shelvesData.data.response.lastWritten;
-          for (const [shelf, items] of Object.entries(remoteShelves)) {
-            const obj = {};
-            for (const item of items) {
-              obj[item._id] = item;
-            }
-            remoteShelves[shelf] = obj;
-          }
-          const remoteBooks = remoteShelves.books ?? {};
-          console.log("getting all books");
-          const books = await getAllBooks();
-          const entriesNeedCloudUpdate = [];
-          for (const book of books) {
-            if (
-              remoteBooks.hasOwnProperty(book._id) === false &&
-              lastCloudWritten >= book._lastUpdated
-            ) {
-              await deleteBook(book, "_id", true);
-            } else if (
-              remoteBooks.hasOwnProperty(book._id) === false ||
-              remoteBooks[book._id]._lastUpdated < book._lastUpdated
-            ) {
-              entriesNeedCloudUpdate.push(book);
-            } else if (remoteBooks[book._id]._lastUpdated > book._lastUpdated) {
-              await setBook(remoteBooks[book._id], "_id", true);
-            }
-            delete remoteBooks[book._id];
-          }
-          for (const book of Object.values(remoteBooks)) {
-            console.log("adding remote books", book._id);
-            await setBook(book, "_id", true);
-          }
-          if (entriesNeedCloudUpdate.length > 0) {
-            console.log("updating books in cloud");
-            await syncMultipleBooksToCloud(entriesNeedCloudUpdate);
-          }
-          console.log("finished books sync");
-        })
-        .catch((error) => console.error(error))
-        .finally(() => {
-          setLoadingProgress((prev) =>
-            prev.map((e, index) => (index === 2 ? { ...e, finished: true } : e))
-          );
-          resolves[2]();
-        });
-
-      Promise.all(promises.slice(1)).then(() => {
-        if (localStorage.getItem("allowGoogleDriveWrites") !== "true") {
-          return resolves[0]();
-        }
-        listFiles()
-          .then(async (driveList) => {
-            await trimFiles();
-            driveList = driveList.data.list.files;
-            const driveFileIds = await trimDriveFiles(
-              new Map(
-                driveList.map((driveFile) => [
-                  driveFile.appProperties.boologId,
-                  driveFile.id,
-                ])
-              )
-            );
-
-            const localFiles = await getAllFiles();
-            for (const localFile of localFiles) {
-              if (driveFileIds.has(localFile._id) === false) {
-                await sendOneToDrive(localFile);
-              }
-              driveFileIds.delete(localFile._id);
-            }
-            for (const [fileId, driveFileId] of driveFileIds.entries()) {
-              await getOneFromDrive(driveFileId, fileId);
-            }
-            console.log("finish drive sync");
-          })
-          .catch((error) => {
-            if (
-              error.status === 409 &&
-              error.response.data.message === "Not signed in to Google"
-            ) {
-              console.error(error);
-            } else {
-              throw error;
-            }
-          })
-          .finally(() => {
-            setLoadingProgress((prev) =>
-              prev.map((e, index) =>
-                index === 0 ? { ...e, finished: true } : e
-              )
-            );
-            resolves[0]();
-          });
-      });
-
-      Promise.all(promises).then(async () => {
-        await updateLastSynced(Date.now());
-        setIsLoading(false);
-      });
-    } else {
-      trimFiles().then(() => setIsLoading(false));
+    if (syncedSessionRef.current === true) {
+      return;
     }
-  }, []);
+    syncedSessionRef.current = true;
+    setIsLoading(true);
+    runSessionSync({
+      now: () => Date.now(),
+      addAlert,
+      onTrackFinished: (name) => {
+        const index = TRACK_ORDER.indexOf(name);
+        setLoadingProgress((prev) =>
+          prev.map((entry, entryIndex) =>
+            entryIndex === index ? { ...entry, finished: true } : entry
+          )
+        );
+      },
+      fetchBookSnapshot: () => handleSimpleRequest("GET", {}, "lists/get/all"),
+      getAllBooks,
+      setBook: (book) => setBook(book, "_id", true),
+      deleteBook: (book) => deleteBook(book, "_id", true),
+      pushBooks: syncMultipleBooksToCloud,
+      syncEpubData: syncEpubDataWithCloud,
+      markSynced: (value) => updateLastSynced(value),
+      isDriveWritesEnabled: () =>
+        localStorage.getItem("allowGoogleDriveWrites") === "true",
+      listDriveFiles: listFiles,
+      trimFiles,
+      trimDriveFiles,
+      getAllFiles,
+      sendOneToDrive,
+      getOneFromDrive,
+    }).finally(() => setIsLoading(false));
+  }, [userInfoContext, addAlert]);
 
   if (isLoading) {
     return (
