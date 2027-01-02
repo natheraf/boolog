@@ -105,6 +105,7 @@ test("setBook adds an _id-bearing record under its own _id instead of merging in
   expect(store.add).toHaveBeenCalledTimes(1);
   expect(store.add.mock.calls[0][0]._id).toBe("cloud-1");
   expect(result).toBe("cloud-1");
+  expect(handleSimpleRequest).not.toHaveBeenCalled();
 });
 
 test("setBook still merges an _id-less record into the xId match (search-add dedupe)", async () => {
