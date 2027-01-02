@@ -281,6 +281,9 @@ const setBookHelper = (db, data, key, localOnly) =>
         data._id = result._id;
         const requestUpdate = objectStore.put(data);
         requestUpdate.onsuccess = updatedBook;
+      } else if (data._id !== undefined) {
+        console.log("no book found to update, adding book...");
+        addBook(data, localOnly).then((data) => resolve(data));
       } else {
         const index = objectStore.index("xId");
         const request = index.get(IDBKeyRange.only(data.xId ?? "-1"));

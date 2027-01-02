@@ -2,6 +2,8 @@ import { setBook } from "./Books";
 import { openDatabase } from "./common";
 import { handleSimpleRequest } from "../Axios";
 
+global.IDBKeyRange = { only: (value) => value };
+
 jest.mock("../Axios", () => ({
   handleSimpleRequest: jest.fn(),
 }));
@@ -74,4 +76,59 @@ test("setBook resolves with the book id when the cloud sync succeeds", async () 
   await expect(
     setBook({ _id: "book-1", title: "Updated" }, "_id")
   ).resolves.toBe("book-1");
+});
+
+test("setBook adds an _id-bearing record under its own _id instead of merging into the xId match", async () => {
+  const store = {
+    get: () => asyncRequest(undefined),
+    put: jest.fn((obj) => asyncRequest(obj._id)),
+    add: jest.fn((obj) => asyncRequest(obj._id)),
+    index: () => ({
+      get: () =>
+        asyncRequest({ _id: "book-1", xId: "shared", title: "Stored" }),
+    }),
+  };
+  openDatabase.mockImplementation((_name, _version, crudFn) =>
+    crudFn({
+      transaction: () => ({ objectStore: () => store }),
+      close: () => {},
+    })
+  );
+
+  const result = await setBook(
+    { _id: "cloud-1", xId: "shared", title: "Cloud" },
+    "_id",
+    true
+  );
+
+  expect(store.put).not.toHaveBeenCalled();
+  expect(store.add).toHaveBeenCalledTimes(1);
+  expect(store.add.mock.calls[0][0]._id).toBe("cloud-1");
+  expect(result).toBe("cloud-1");
+  expect(handleSimpleRequest).not.toHaveBeenCalled();
+});
+
+test("setBook still merges an _id-less record into the xId match (search-add dedupe)", async () => {
+  const store = {
+    get: () => asyncRequest(undefined),
+    put: jest.fn((obj) => asyncRequest(obj._id)),
+    add: jest.fn(),
+    index: () => ({
+      get: () => asyncRequest({ _id: "book-1", xId: "shared" }),
+    }),
+  };
+  openDatabase.mockImplementation((_name, _version, crudFn) =>
+    crudFn({
+      transaction: () => ({ objectStore: () => store }),
+      close: () => {},
+    })
+  );
+  handleSimpleRequest.mockResolvedValue({});
+
+  const result = await setBook({ xId: "shared", status: "Finished" }, "_id");
+
+  expect(store.put).toHaveBeenCalledTimes(1);
+  expect(store.put.mock.calls[0][0]._id).toBe("book-1");
+  expect(store.add).not.toHaveBeenCalled();
+  expect(result).toBe("book-1");
 });
